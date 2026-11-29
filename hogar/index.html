@@ -315,6 +315,25 @@ class FireStore { // Firebase (Auth con Google + Firestore)
 
 const DEMO = !FIREBASE_CONFIG;
 let store;
+/* ---------------- registro técnico (para diagnosticar problemas) ---------------- */
+const T0 = performance.now();
+const LOG = (() => { try { const o = JSON.parse(localStorage.getItem('hogar-log') || '[]'); return o.length ? [...o.slice(-120), '──── nueva sesión ────'] : []; } catch { return []; } })();
+let logSave;
+function log(...a) {
+  const line = `${new Date().toLocaleTimeString('es-ES')} +${Math.round(performance.now() - T0)}ms ${a.map(x => typeof x === 'string' ? x : (() => { try { return JSON.stringify(x); } catch { return String(x); } })()).join(' ')}`;
+  LOG.push(line); if (LOG.length > 300) LOG.splice(0, LOG.length - 300);
+  clearTimeout(logSave); logSave = setTimeout(() => { try { localStorage.setItem('hogar-log', JSON.stringify(LOG.slice(-200))); } catch { } }, 300);
+}
+const cerr = console.error.bind(console);
+console.error = (...a) => { log('ERROR', ...a.map(x => x?.message ? `${x.code || ''} ${x.message}` : x)); cerr(...a); };
+window.addEventListener('error', e => log('ERROR', e.message, `${e.filename || ''}:${e.lineno || ''}`));
+window.addEventListener('unhandledrejection', e => log('ERROR promesa', e.reason?.code || '', e.reason?.message || String(e.reason)));
+log('inicio', navigator.userAgent, location.href, navigator.onLine ? 'online' : 'OFFLINE');
+async function copyLog() {
+  const txt = LOG.join('\n');
+  try { await navigator.clipboard.writeText(txt); toast('Registro copiado. Pégaselo a Claude.'); }
+  catch { const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); toast('Registro copiado'); }
+}
 const W = p => { Promise.resolve(p).catch(e => { console.error(e); toast('No se pudo guardar: ' + (e.code || e.message)); }); return p; };
 const put = (c, v) => { const id = nid(); W(store.set(c, id, v)); return id; };
 
@@ -551,14 +570,23 @@ async function boot() {
     u ? signedIn(u) : showLogin();
   } else {
     store = new FireStore();
-    try { await store.init(FIREBASE_CONFIG); }
+    try { log('cargando Firebase'); await store.init(FIREBASE_CONFIG); log('Firebase listo'); }
     catch (e) { console.error(e); return paint($('#app'), `<div class="login"><div class="logo">⚠️</div><p>No se pudo conectar con Firebase.<br><span class="muted small">${esc(e.message)}</span></p></div>`); }
-    store.onAuth(u => u ? signedIn({ uid: u.uid, name: u.displayName || u.email, email: u.email, photo: u.photoURL }) : (stopApp(), showLogin()));
+    store.onAuth(u => (log('sesión:', u ? 'iniciada' : 'no iniciada'), u) ? signedIn({ uid: u.uid, name: u.displayName || u.email, email: u.email, photo: u.photoURL }) : (stopApp(), showLogin()));
   }
 }
 
+let loaderT;
 function showLoader(msg = 'Cargando…') {
-  paint($('#app'), `<div class="login"><div class="logo">${LOGO(84)}</div><h1>Hogar</h1><div class="spin" style="margin-top:14px"></div><p class="muted">${esc(msg)}</p></div>`);
+  if ($('#loader') && $('#loader').dataset.msg === msg) return;
+  log('pantalla de carga:', msg);
+  paint($('#app'), `<div class="login" id="loader" data-msg="${esc(msg)}"><div class="logo">${LOGO(84)}</div><h1>Hogar</h1><div class="spin" style="margin-top:14px"></div><p class="muted">${esc(msg)}</p><div id="slow"></div></div>`);
+  clearTimeout(loaderT);
+  loaderT = setTimeout(() => {
+    const el = $('#loader #slow'); if (!el) return;
+    log('AVISO: la carga lleva más de 10 s', { me: !!S.me, perfil: S.profile?.status || null, cargado: [...S.loaded] });
+    el.innerHTML = `<p class="note">Está tardando más de lo normal.</p><div class="actions"><button class="btn" data-act="reload">Reintentar</button><button class="btn ghost" data-act="copyLog">Copiar registro</button></div>`;
+  }, 10000);
 }
 function showLogin() {
   S.me = null; S.profile = null;
@@ -590,6 +618,7 @@ function signedIn(user) {
   let had = false, creating = false;
   // El perfil sale al instante de la caché del móvil; solo se pregunta al servidor si no está guardado.
   unsubs.push(store.watchDoc('users', user.uid, async (p, fromCache) => {
+    const st = `${p ? p.status : 'no existe'} ${fromCache ? '(caché)' : '(servidor)'}`; if (st !== S.lastProf) { S.lastProf = st; log('perfil:', st); }
     if (!p) {
       if (fromCache) return;
       if (had) { S.profile = null; stopApp(); return showWaiting(null); }
@@ -617,7 +646,8 @@ let dataUnsubs = [];
 function startApp() {
   if (S.started) return; S.started = true;
   const cut = addDays(today(), -75);
-  const on = (c, k) => v => { S[k] = v; S.loaded.add(k); if (k === 'completions' || k === 'tasks' || k === 'users') indexComps(); if (k === 'lists') maintainLists(); afterLoad(); scheduleRender(); };
+  log('cargando datos');
+  const on = (c, k) => v => { if (!S.loaded.has(k)) log('datos:', k, Object.keys(v || {}).length); S[k] = v; S.loaded.add(k); if (k === 'completions' || k === 'tasks' || k === 'users') indexComps(); if (k === 'lists') maintainLists(); afterLoad(); scheduleRender(); };
   dataUnsubs = [
     store.watch('users', on('users', 'users')),
     store.watch('tasks', on('tasks', 'tasks')),
@@ -949,6 +979,8 @@ function vAjustes() {
       <div class="lbl">Ver la web como…</div>
       <div class="opts">${M.map(m => `<button class="opt ${m.id === S.me.uid ? 'on' : ''}" data-act="demoSwitch" data-id="${m.id}">${esc(shortN(m.id))}</button>`).join('')}</div>
       <button class="btn danger full" style="margin-top:14px" data-act="demoWipe">Borrar todos los datos de prueba</button></div>`;
+  h += `<div class="h2">Registro técnico</div><div class="card"><div class="note" style="margin-top:0">Si algo falla o tarda, copia el registro y pégaselo a Claude para que lo revise.</div>
+    <button class="btn ghost full" style="margin-top:10px" data-act="copyLog">Copiar registro (${LOG.length} líneas)</button></div>`;
   h += `<div class="actions" style="margin-bottom:30px"><button class="btn ghost full" data-act="logout">Cerrar sesión</button>
     <button class="btn danger full" data-act="leave">Salir del grupo</button></div>`;
   return h;
@@ -1152,7 +1184,16 @@ const ACT = {
   nav: d => go(d.h),
   back: () => history.length > 1 ? history.back() : go('#/tareas/hoy'),
   closeSheet: () => closeSheet(),
-  async login() { showLoader('Entrando…'); try { await store.login(); if (!store.auth?.currentUser) showLogin(); } catch (e) { showLogin(); toast('No se pudo entrar: ' + (e.code || e.message)); } },
+  async login() {
+    log('login: abro ventana de Google'); showLoader('Entrando…');
+    // En algunos navegadores (p. ej. incógnito en iPhone) la ventana de Google termina pero la página no se entera: al volver, si no hay respuesta, recarga.
+    const watch = () => setTimeout(() => { if (!S.profile && $('#loader')) { log('login: sin respuesta tras volver de Google, recargo. Usuario en memoria:', !!store.auth?.currentUser); location.reload(); } }, 4000);
+    window.addEventListener('focus', watch, { once: true });
+    try { await store.login(); log('login: ventana cerrada, usuario:', !!store.auth?.currentUser); if (!store.auth?.currentUser) showLogin(); }
+    catch (e) { log('login: error', e.code || e.message); showLogin(); toast('No se pudo entrar: ' + (e.code || e.message)); }
+  },
+  reload: () => { log('recarga manual'); location.reload(); },
+  copyLog: () => copyLog(),
   demoLogin() {
     const name = (UI.inputs.demoName || '').trim() || 'Yo';
     const u = { uid: 'demo-' + nid(), name, email: 'prueba@hogar', photo: '' };

@@ -671,7 +671,6 @@ function afterLoad() {
 let homeBusy = false;
 async function maintainLists() {
   const now = Date.now();
-  for (const [id, l] of Object.entries(S.lists)) if (l.temp && l.expiresAt && l.expiresAt < now) W(store.del('lists', id));
   if (!S.lists.casa && !S.homeChecked && !homeBusy) {
     homeBusy = true;
     try { const h = await store.get('lists', 'casa'); if (!h) await store.set('lists', 'casa', { name: 'Lista de casa', home: true, members: [], items: {}, createdAt: 0 }); } catch (e) { console.error(e); }
@@ -824,18 +823,17 @@ function progressRing(done, tot) {
 }
 function vListas() {
   const now = Date.now();
-  const lists = Object.entries(S.lists).filter(([, l]) => !(l.temp && l.expiresAt < now)).map(([id, l]) => ({ id, ...l }))
+  const lists = Object.entries(S.lists).map(([id, l]) => ({ id, ...l }))
     .sort((a, b) => (b.home ? 1 : 0) - (a.home ? 1 : 0) || (b.temp ? 1 : 0) - (a.temp ? 1 : 0) || (a.createdAt || 0) - (b.createdAt || 0));
   return lists.map(l => {
     const items = Object.entries(l.items || {}).map(([id, i]) => ({ id, ...i })).sort((a, b) => (a.done - b.done) || (a.at || 0) - (b.at || 0));
     const done = items.filter(i => i.done).length, open = UI.openLists.has(l.id);
     const shown = open ? items : items.slice(0, 5);
-    const hrs = l.temp ? Math.max(0, Math.ceil((l.expiresAt - now) / 36e5)) : 0;
     return `<div class="card">
       <div class="lhead">
-        <div class="lic">${progressRing(done, items.length)}${l.home ? '🏠' : l.temp ? '⏱️' : ICON.bag}</div>
+        <div class="lic">${progressRing(done, items.length)}${l.home ? '🏠' : ICON.bag}</div>
         <div class="tx"><div class="ti">${esc(l.name)}</div>
-          <div class="muted small">${done} de ${items.length} comprados${l.temp ? ` · se borra en ${hrs} h` : ''}</div>
+          <div class="muted small">${done} de ${items.length} comprados</div>
           ${!l.home && (l.members || []).length ? `<div class="order">${l.members.map(u => av(u, 'sm')).join('')}</div>` : ''}
         </div>
         <button class="iconbtn" data-act="listMenu" data-l="${l.id}" aria-label="Opciones">⋯</button>
@@ -941,7 +939,7 @@ function vCompra() {
     }).join('') : '<div class="muted">No hay ingredientes para esos días.</div>'}</div>
     ${noIng.length ? `<div class="note">⚠️ Platos sin ingredientes: ${noIng.map(esc).join(', ')}</div>` : ''}
     ${rows.length ? `<div class="actions">
-      <button class="btn full" data-act="tempList" ${sel.length ? '' : 'disabled'}>Crear lista temporal 24 h (${sel.length})</button>
+      <button class="btn full" data-act="tempList" ${sel.length ? '' : 'disabled'}>Crear lista de la compra (${sel.length})</button>
       <button class="btn ghost full" data-act="toHome" ${sel.length ? '' : 'disabled'}>Añadir a la Lista de casa</button></div>` : ''}`;
 }
 
@@ -1294,8 +1292,8 @@ const ACT = {
     const rows = compraData().rows.filter(r => !UI.compraOff.has(r.key)); if (!rows.length) return;
     const items = {}; rows.forEach((r, i) => { items[nid()] = { name: r.name, qty: fmtQty(r.total, r.unit), done: false, at: Date.now() + i }; });
     const end = addDays(today(), UI.compraN);
-    const id = put('lists', { name: `Compra hasta el ${fmtShort(end).toLowerCase()}`, temp: true, expiresAt: Date.now() + 864e5, members: [S.me.uid], items, createdAt: Date.now(), createdBy: S.me.uid });
-    UI.openLists.add(id); toast('Lista temporal creada (24 h)'); go('#/comidas/listas');
+    const id = put('lists', { name: `Compra hasta el ${fmtShort(end).toLowerCase()}`, members: [S.me.uid], items, createdAt: Date.now(), createdBy: S.me.uid });
+    UI.openLists.add(id); toast('Lista de la compra creada'); go('#/comidas/listas');
   },
   toHome: () => {
     const rows = compraData().rows.filter(r => !UI.compraOff.has(r.key)); if (!rows.length) return;

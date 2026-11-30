@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Hogar">
 <title>Hogar</title>
+<meta name="description" content="Tareas de casa, menú semanal y listas de la compra">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
@@ -539,73 +540,6 @@ const toEdit = (a, u) => u === 'g' ? (a >= 1000 ? [a / 1000, 'kg'] : [a, 'g']) :
 const dishName = id => S.dishes[id]?.name || '';
 const dayHasFood = sl => sl && MEALS.some(([m]) => COURSES.some(([c]) => sl[m]?.[c]));
 
-/* ---------------- menú de la casa (se aplica una sola vez) ---------------- */
-const SEED_ID = 'menu-2026-11-30';
-const SEED_WEEKS = [
-  [[['Lentejas', 'Lomo con pimientos'], ['Huevos con boniato']], [['Puré de calabaza', 'Carne guisada'], ['Hamburguesa de zanahoria']], [['Vainas con patatas', 'Albóndigas con tomate'], ['Verdura asada']], [['Ensalada de salmón / Sopa', 'Pollo empanado'], ['Pescado / Salmón']], [[], ['Pavo']], [['Paella'], []], null],
-  [[['Arroz con tomate y huevos'], ['Sándwich de mayonesa y jamón']], [['Ensalada de pasta'], ['Secreto']], [['Calabacín rebozado', 'Bulgur con verduras'], ['Fajita de boniato']], [['Patatas en salsa verde con merluza'], ['Tortilla con pimientos / setas']], null, null, null],
-  [[['Espaguetis con carne y tomate'], ['Tortilla de patata']], [['Arroz con curry y pollo'], ['Carne']], [['Ensalada de tomate, queso y aceitunas', 'Merluza en salsa verde'], ['Berenjena rellena']], [['Carne rebozada con puré de patata y menestra'], ['Pechugas rebozadas']], null, [['Ensalada estándar', 'Pollo BBQ (receta de Ama)'], []], null],
-];
-// Propuesta de ingredientes para 2 personas: [nombre, cantidad, unidad (g | ml | ud)]
-const SEED_ING = {
-  'Lentejas': [['Lentejas', 160, 'g'], ['Chorizo', 100, 'g'], ['Patata', 200, 'g'], ['Zanahoria', 1, 'ud'], ['Cebolla', 1, 'ud']],
-  'Lomo con pimientos': [['Lomo de cerdo', 300, 'g'], ['Pimiento verde', 2, 'ud'], ['Pimiento rojo', 1, 'ud']],
-  'Huevos con boniato': [['Huevos', 4, 'ud'], ['Boniato', 400, 'g']],
-  'Puré de calabaza': [['Calabaza', 600, 'g'], ['Patata', 200, 'g'], ['Puerro', 1, 'ud']],
-  'Carne guisada': [['Ternera para guisar', 400, 'g'], ['Patata', 300, 'g'], ['Zanahoria', 2, 'ud'], ['Cebolla', 1, 'ud'], ['Vino tinto', 100, 'ml']],
-  'Hamburguesa de zanahoria': [['Zanahoria', 3, 'ud'], ['Huevos', 1, 'ud'], ['Pan rallado', 50, 'g'], ['Pan de hamburguesa', 2, 'ud']],
-  'Vainas con patatas': [['Vainas', 400, 'g'], ['Patata', 300, 'g']],
-  'Albóndigas con tomate': [['Carne picada', 300, 'g'], ['Tomate triturado', 400, 'g'], ['Huevos', 1, 'ud'], ['Pan rallado', 30, 'g'], ['Cebolla', 1, 'ud']],
-  'Verdura asada': [['Calabacín', 1, 'ud'], ['Berenjena', 1, 'ud'], ['Pimiento rojo', 1, 'ud'], ['Cebolla', 1, 'ud']],
-  'Ensalada de salmón / Sopa': [['Salmón ahumado', 100, 'g'], ['Lechuga', 1, 'ud'], ['Tomate', 2, 'ud']],
-  'Pollo empanado': [['Pechuga de pollo', 300, 'g'], ['Huevos', 1, 'ud'], ['Pan rallado', 80, 'g']],
-  'Pescado / Salmón': [['Salmón', 300, 'g']],
-  'Pavo': [['Pechuga de pavo', 300, 'g']],
-  'Paella': [['Arroz', 160, 'g'], ['Contramuslos de pollo', 300, 'g'], ['Gambas', 150, 'g'], ['Pimiento rojo', 1, 'ud'], ['Tomate triturado', 100, 'g']],
-  'Arroz con tomate y huevos': [['Arroz', 160, 'g'], ['Tomate frito', 200, 'g'], ['Huevos', 2, 'ud']],
-  'Sándwich de mayonesa y jamón': [['Pan de molde', 4, 'ud'], ['Jamón cocido', 100, 'g'], ['Mayonesa', 30, 'g']],
-  'Ensalada de pasta': [['Pasta', 160, 'g'], ['Atún en lata', 2, 'ud'], ['Tomate', 2, 'ud'], ['Maíz', 100, 'g'], ['Huevos', 2, 'ud']],
-  'Secreto': [['Secreto ibérico', 350, 'g']],
-  'Calabacín rebozado': [['Calabacín', 2, 'ud'], ['Huevos', 2, 'ud'], ['Harina', 60, 'g']],
-  'Bulgur con verduras': [['Bulgur', 150, 'g'], ['Calabacín', 1, 'ud'], ['Pimiento rojo', 1, 'ud'], ['Cebolla', 1, 'ud']],
-  'Fajita de boniato': [['Tortillas de trigo', 4, 'ud'], ['Boniato', 400, 'g'], ['Pimiento rojo', 1, 'ud'], ['Cebolla', 1, 'ud']],
-  'Patatas en salsa verde con merluza': [['Merluza', 400, 'g'], ['Patata', 400, 'g'], ['Guisantes', 100, 'g']],
-  'Tortilla con pimientos / setas': [['Huevos', 4, 'ud'], ['Pimiento verde', 1, 'ud'], ['Setas', 150, 'g']],
-  'Espaguetis con carne y tomate': [['Espaguetis', 180, 'g'], ['Carne picada', 250, 'g'], ['Tomate triturado', 400, 'g'], ['Cebolla', 1, 'ud']],
-  'Tortilla de patata': [['Huevos', 5, 'ud'], ['Patata', 500, 'g'], ['Cebolla', 1, 'ud']],
-  'Arroz con curry y pollo': [['Arroz', 160, 'g'], ['Pechuga de pollo', 300, 'g'], ['Leche de coco', 200, 'ml'], ['Curry', 10, 'g'], ['Cebolla', 1, 'ud']],
-  'Carne': [['Filetes de ternera', 300, 'g']],
-  'Ensalada de tomate, queso y aceitunas': [['Tomate', 3, 'ud'], ['Queso fresco', 150, 'g'], ['Aceitunas', 80, 'g']],
-  'Merluza en salsa verde': [['Merluza', 400, 'g'], ['Almejas', 150, 'g'], ['Guisantes', 50, 'g']],
-  'Berenjena rellena': [['Berenjena', 2, 'ud'], ['Carne picada', 200, 'g'], ['Tomate frito', 150, 'g'], ['Queso rallado', 50, 'g'], ['Cebolla', 1, 'ud']],
-  'Carne rebozada con puré de patata y menestra': [['Filetes de ternera', 300, 'g'], ['Huevos', 1, 'ud'], ['Pan rallado', 80, 'g'], ['Patata', 400, 'g'], ['Leche', 100, 'ml'], ['Menestra de verduras', 400, 'g']],
-  'Pechugas rebozadas': [['Pechuga de pollo', 300, 'g'], ['Huevos', 1, 'ud'], ['Pan rallado', 80, 'g']],
-  'Ensalada estándar': [['Lechuga', 1, 'ud'], ['Tomate', 2, 'ud'], ['Cebolla', 1, 'ud']],
-  'Pollo BBQ (receta de Ama)': [['Contramuslos de pollo', 600, 'g'], ['Salsa barbacoa', 100, 'ml']],
-};
-function applySeed() {
-  if (S.seedDone || !['dishes', 'menu'].every(k => S.loaded.has(k))) return;
-  S.seedDone = true;
-  if (S.menu?.seed === SEED_ID) return;
-  log('aplicando menú', SEED_ID);
-  const ings = n => (SEED_ING[n] || []).map(([name, amount, unit]) => ({ name, amount, unit }));
-  const byName = {}; for (const [id, d] of Object.entries(S.dishes)) byName[norm(d.name)] = id;
-  const idFor = name => {
-    const k = norm(name), ex = byName[k];
-    if (ex) { if (!(S.dishes[ex]?.ingredients || []).length && SEED_ING[name]) W(store.update('dishes', ex, { ingredients: ings(name) })); return ex; }
-    const id = 'seed-' + k.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    byName[k] = id; W(store.set('dishes', id, { name, ingredients: ings(name), createdAt: Date.now() })); return id;
-  };
-  const weeks = SEED_WEEKS.map(w => ({ days: w.map(day => {
-    const d = emptyDay(); if (!day) return d;
-    MEALS.forEach(([m], mi) => COURSES.forEach(([c], ci) => { const n = day[mi][ci]; d[m][c] = n ? idFor(n) : null; }));
-    return d;
-  }) }));
-  const old = byName[norm('Tortita con pimientos / setas')];
-  if (old && !(S.dishes[old]?.ingredients || []).length) W(store.del('dishes', old));
-  W(store.set('menu', 'plan', { start: S.menu?.start || '2026-11-30', weeks, seed: SEED_ID }));
-}
-
 /* ---------------- tema ---------------- */
 function applyTheme(p) {
   p = p || JSON.parse(localStorage.getItem('hogar-theme') || '{}');
@@ -727,12 +661,11 @@ function startApp() {
   ];
 }
 function stopApp(keepProfile) {
-  dataUnsubs.forEach(u => u && u()); dataUnsubs = []; S.started = false; S.seedDone = false; S.loaded.clear(); S.compacted = false; S.homeChecked = false;
+  dataUnsubs.forEach(u => u && u()); dataUnsubs = []; S.started = false; S.loaded.clear(); S.compacted = false; S.homeChecked = false;
   if (!keepProfile) { unsubs.forEach(u => u && u()); unsubs = []; }
   closeSheet();
 }
 function afterLoad() {
-  applySeed();
   if (!S.compacted && ['tasks', 'completions', 'users'].every(k => S.loaded.has(k))) { S.compacted = true; setTimeout(compact, 1500); }
 }
 let homeBusy = false;

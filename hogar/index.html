@@ -750,7 +750,7 @@ function taskRow(it, ro) {
     ${canCheck ? `<button class="check ${it.done ? 'on' : ''}" data-act="check" data-k="${k}" aria-label="Hecha">${it.done ? ICON.check : ''}</button>` : ''}
   </div>`;
 }
-function dayDetail(d, ag) {
+function dayDetail(d, ag, hideDone) {
   const T = today();
   const items = (ag.map[d] || []).filter(matchF);
   const pendingFirst = (a, b) => (!!a.done - !!b.done) || a.t.name.localeCompare(b.t.name);
@@ -760,11 +760,11 @@ function dayDetail(d, ag) {
     if (over.length) h += `<div class="h2 red">Atrasadas <span class="n">${over.length}</span></div>` + over.map(i => taskRow(i)).join('');
     const pend = items.filter(i => !i.done && i.kind !== 'ondone' && i.kind !== 'window'), turns = items.filter(i => !i.done && i.kind === 'ondone'), done = items.filter(i => i.done);
     const wins = (ag.windows || []).filter(matchF);
-    if (wins.length) h += `<div class="h2">Con plazo <span class="n">${wins.length}</span></div>` + wins.map(i => taskRow(i)).join('');
     if (pend.length) h += `<div class="h2">Para hoy <span class="n">${pend.length}</span></div>` + pend.sort(pendingFirst).map(i => taskRow(i)).join('');
     if (turns.length) h += `<div class="h2">Cuando haga falta <span class="n">${turns.length}</span></div>` + turns.sort(pendingFirst).map(i => taskRow(i)).join('');
-    if (done.length) h += `<div class="h2">Hechas hoy <span class="n">${done.length}</span></div>` + done.map(i => taskRow(i)).join('');
-    if (!h) h = `<div class="empty"><div class="big">🎉</div>Nada pendiente para hoy</div>`;
+    if (wins.length) h += `<div class="h2">Con plazo <span class="n">${wins.length}</span></div>` + wins.map(i => taskRow(i)).join('');
+    if (done.length && !hideDone) h += `<div class="h2">Hechas hoy <span class="n">${done.length}</span></div>` + done.map(i => taskRow(i)).join('');
+    if (!h && !(hideDone && done.length)) h = `<div class="empty"><div class="big">🎉</div>Nada pendiente para hoy</div>`;
   } else {
     const its = items.filter(i => i.done || i.kind !== 'window');
     const wins = (ag.winAll || []).filter(w => w.date <= d && w.end >= d).filter(matchF);
@@ -779,9 +779,11 @@ function vHoy() {
   ITEMS = [];
   const T = today(), M = addDays(T, 1);
   const ag = buildAgenda(addDays(T, -1), M);
-  let h = `${filterChips()}<div class="dayhead">Hoy — ${esc(cap(fmtLong(T)))}</div>` + dayDetail(T, ag);
+  let h = `${filterChips()}<div class="dayhead">Hoy — ${esc(cap(fmtLong(T)))}</div>` + dayDetail(T, ag, true);
   const tm = (ag.map[M] || []).filter(i => !i.done && i.kind !== 'window' && i.kind !== 'ondone').filter(matchF);
   if (tm.length) h += `<div class="h2">Mañana · previsión <span class="n">${tm.length}</span></div>` + tm.sort((a, b) => a.t.name.localeCompare(b.t.name)).map(it => taskRow(it, true)).join('');
+  const done = (ag.map[T] || []).filter(i => i.done).filter(matchF);
+  if (done.length) h += `<div class="h2">Hechas hoy <span class="n">${done.length}</span></div>` + done.map(i => taskRow(i)).join('');
   return h;
 }
 function vCal() {

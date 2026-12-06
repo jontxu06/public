@@ -108,6 +108,13 @@ input:focus,select:focus{border-color:var(--accent)}
 .dots{display:flex;gap:2px;justify-content:center;height:6px;margin-top:2px}
 .dots i{width:6px;height:6px;border-radius:50%;display:block}
 .mfoot{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));padding:10px 0;background:linear-gradient(transparent,var(--bg) 30%);z-index:4}
+.cath{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin:14px 0 2px;color:var(--text)}
+.cath:first-child{margin-top:4px}
+.cath span:first-child{font-size:20px}
+.cath .n{background:var(--card2);color:var(--muted);border-radius:8px;padding:1px 7px;font-size:12px}
+.brand{display:block;font-size:12px;color:var(--muted)}
+.ingrow2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:-2px 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.ingrow2 select,.ingrow2 input{padding:9px 8px;font-size:14px}
 .hist{font-size:14px;padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
 .hist:last-child{border-bottom:0}
 .lbl{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 8px}
@@ -540,6 +547,53 @@ const toEdit = (a, u) => u === 'g' ? (a >= 1000 ? [a / 1000, 'kg'] : [a, 'g']) :
 const dishName = id => S.dishes[id]?.name || '';
 const dayHasFood = sl => sl && MEALS.some(([m]) => COURSES.some(([c]) => sl[m]?.[c]));
 
+/* ---------------- tipos de producto (para agrupar la compra) ---------------- */
+const CATS = [
+  ['verdura', '🥕', 'Verduras y hortalizas'], ['fruta', '🍎', 'Frutas'], ['carne', '🥩', 'Carne y embutido'],
+  ['pescado', '🐟', 'Pescado y marisco'], ['legumbre', '🫘', 'Legumbres'], ['cereal', '🍝', 'Arroz, pasta y harinas'],
+  ['lacteo', '🧀', 'Lácteos y huevos'], ['pan', '🍞', 'Pan'], ['conserva', '🥫', 'Conservas y salsas'],
+  ['congelado', '🧊', 'Congelados'], ['especia', '🧂', 'Especias, aceites y condimentos'], ['bebida', '🍷', 'Bebidas'],
+  ['otros', '🛒', 'Otros'],
+];
+const CATI = Object.fromEntries(CATS.map((c, i) => [c[0], i]));
+// Productos que ya hay en las recetas
+const CAT_DICT = {
+  'lentejas': 'legumbre', 'chorizo': 'carne', 'patata': 'verdura', 'zanahoria': 'verdura', 'cebolla': 'verdura', 'lomo de cerdo': 'carne',
+  'pimiento verde': 'verdura', 'pimiento rojo': 'verdura', 'huevos': 'lacteo', 'boniato': 'verdura', 'calabaza': 'verdura', 'puerro': 'verdura',
+  'ternera para guisar': 'carne', 'vino tinto': 'bebida', 'pan rallado': 'pan', 'pan de hamburguesa': 'pan', 'vainas': 'verdura',
+  'carne picada': 'carne', 'tomate triturado': 'conserva', 'calabacin': 'verdura', 'berenjena': 'verdura', 'salmon ahumado': 'pescado',
+  'lechuga': 'verdura', 'tomate': 'verdura', 'pechuga de pollo': 'carne', 'salmon': 'pescado', 'pechuga de pavo': 'carne', 'arroz': 'cereal',
+  'contramuslos de pollo': 'carne', 'gambas': 'pescado', 'tomate frito': 'conserva', 'pan de molde': 'pan', 'jamon cocido': 'carne',
+  'mayonesa': 'conserva', 'pasta': 'cereal', 'atun en lata': 'conserva', 'maiz': 'conserva', 'secreto iberico': 'carne', 'harina': 'cereal',
+  'bulgur': 'cereal', 'tortillas de trigo': 'pan', 'merluza': 'pescado', 'guisantes': 'congelado', 'setas': 'verdura', 'espaguetis': 'cereal',
+  'leche de coco': 'conserva', 'curry': 'especia', 'filetes de ternera': 'carne', 'queso fresco': 'lacteo', 'aceitunas': 'conserva',
+  'almejas': 'pescado', 'queso rallado': 'lacteo', 'leche': 'lacteo', 'menestra de verduras': 'congelado', 'salsa barbacoa': 'conserva',
+};
+// Para productos nuevos: se mira el nombre (el orden importa: "tomate frito" es conserva antes que verdura)
+const CAT_RULES = [
+  ['congelado', /congelad|helado|menestra|guisante/],
+  ['conserva', /\blata\b|en lata|conserva|frito|triturad|tomate natural|salsa|ketchup|mostaza|mayonesa|aceituna|caldo|pepinillo|encurtid|leche de coco/],
+  ['pan', /\bpan\b|baguette|chapata|tortillas? de (trigo|maiz)|biscote|picatoste|pan rallado|wrap/],
+  ['especia', /\bsal\b|pimienta|pimenton|oregano|comino|canela|curry|especia|laurel|perejil|tomillo|romero|azafran|aceite|vinagre|azucar|levadura|ajo en polvo|nuez moscada/],
+  ['bebida', /vino|cerveza|agua\b|zumo|refresco|sidra|cava|licor/],
+  ['legumbre', /lenteja|garbanzo|alubia|judia blanca|judia pinta|frijol|soja|edamame/],
+  ['cereal', /arroz|pasta|macarr|espagueti|spaghetti|fideo|tallarin|lasana|harina|avena|quinoa|bulgur|cuscus|cereal|maicena|semola|noquis/],
+  ['lacteo', /leche|queso|yogur|nata|mantequilla|huevo|kefir|requeson|cuajada/],
+  ['pescado', /pescado|merluza|salmon|atun|bacalao|gamba|langostino|mejillon|calamar|sepia|almeja|rape|dorada|lubina|sardina|boqueron|pulpo|marisco|trucha|anchoa|bonito|lenguado/],
+  ['carne', /carne|pollo|ternera|cerdo|pavo|cordero|conejo|jamon|chorizo|salchich|bacon|beicon|lomo|secreto|costilla|solomillo|filete|hamburguesa|morcilla|fuet|salchichon|pechuga|muslo|panceta|albondiga/],
+  ['fruta', /manzana|platano|naranja|pera\b|fresa|uva|limon|kiwi|melon|sandia|pina|melocoton|mandarina|aguacate|mango|cereza|frambuesa|arandano|higo|ciruela|albaricoque|granada|lima\b|nectarina|papaya/],
+  ['verdura', /tomate|lechuga|cebolla|cebolleta|\bajo|pimiento|calabac|berenjena|zanahoria|patata|puerro|espinaca|brocoli|coliflor|judia verde|vaina|pepino|champin|seta|apio|\bcol\b|repollo|boniato|calabaza|alcachofa|esparrago|rucula|canonigo|acelga|remolacha|rabano|nabo|lombarda|verdura|ensalada|endivia|escarola|jengibre/],
+];
+function catOf(name) {
+  const n = norm(name); if (!n) return 'otros';
+  if (CAT_DICT[n]) return CAT_DICT[n];
+  for (const [c, re] of CAT_RULES) if (re.test(n)) return c;
+  return 'otros';
+}
+const catFor = x => (x.cat && CATI[x.cat] != null) ? x.cat : catOf(x.name);
+const catHead = (c, n) => `<div class="cath"><span>${CATS[CATI[c]][1]}</span>${CATS[CATI[c]][2]}${n != null ? ` <span class="n">${n}</span>` : ''}</div>`;
+function groupByCat(arr) { const g = {}; arr.forEach(x => (g[catFor(x)] ||= []).push(x)); return Object.keys(g).sort((a, b) => CATI[a] - CATI[b]).map(c => [c, g[c]]); }
+
 /* ---------------- tema ---------------- */
 function applyTheme(p) {
   p = p || JSON.parse(localStorage.getItem('hogar-theme') || '{}');
@@ -823,6 +877,12 @@ function progressRing(done, tot) {
   const r = 27, C = 2 * Math.PI * r;
   return `<svg class="pr" width="58" height="58" viewBox="0 0 58 58"><circle cx="29" cy="29" r="${r}" fill="none" stroke="var(--line)" stroke-width="3"/>${tot && done ? `<circle cx="29" cy="29" r="${r}" fill="none" stroke="#3b82f6" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C * done / tot} ${C}" transform="rotate(-90 29 29)"/>` : ''}</svg>`;
 }
+const isAuto = l => !!(l.auto || l.temp || /^Compra hasta el /.test(l.name || ''));
+const itemHtml = (l, i, open) => `<div class="item ${i.done ? 'done' : ''}">
+    <button class="box ${i.done ? 'on' : ''}" data-act="toggleItem" data-l="${l.id}" data-i="${i.id}">${i.done ? ICON.check : ''}</button>
+    <span class="nm" data-act="toggleItem" data-l="${l.id}" data-i="${i.id}">${esc(i.name)}${i.brand ? `<span class="brand">${esc(i.brand)}</span>` : ''}</span>${i.qty ? `<span class="qt">${esc(i.qty)}</span>` : ''}
+    ${open ? `<button class="del" data-act="delItem" data-l="${l.id}" data-i="${i.id}" aria-label="Borrar">✕</button>` : ''}
+  </div>`;
 function vListas() {
   const now = Date.now();
   const lists = Object.entries(S.lists).map(([id, l]) => ({ id, ...l }))
@@ -840,11 +900,7 @@ function vListas() {
         </div>
         <button class="iconbtn" data-act="listMenu" data-l="${l.id}" aria-label="Opciones">⋯</button>
       </div>
-      <div style="margin-top:8px">${shown.map(i => `<div class="item ${i.done ? 'done' : ''}">
-          <button class="box ${i.done ? 'on' : ''}" data-act="toggleItem" data-l="${l.id}" data-i="${i.id}">${i.done ? ICON.check : ''}</button>
-          <span class="nm" data-act="toggleItem" data-l="${l.id}" data-i="${i.id}">${esc(i.name)}</span>${i.qty ? `<span class="qt">${esc(i.qty)}</span>` : ''}
-          ${open ? `<button class="del" data-act="delItem" data-l="${l.id}" data-i="${i.id}" aria-label="Borrar">✕</button>` : ''}
-        </div>`).join('') || '<div class="muted small" style="padding:8px 0">Lista vacía</div>'}</div>
+      <div style="margin-top:8px">${(isAuto(l) ? groupByCat(shown).map(([c, its]) => catHead(c) + its.map(i => itemHtml(l, i, open)).join('')).join('') : shown.map(i => itemHtml(l, i, open)).join('')) || '<div class="muted small" style="padding:8px 0">Lista vacía</div>'}</div>
       ${open ? `<div class="addrow">
           <input id="ni-${l.id}" placeholder="Añadir producto" value="${iv('ni-' + l.id)}" data-enter="addItem" data-l="${l.id}" autocomplete="off">
           <input class="q" id="nq-${l.id}" placeholder="Cant." value="${iv('nq-' + l.id)}" data-enter="addItem" data-l="${l.id}" autocomplete="off">
@@ -907,6 +963,7 @@ function vRecetas() {
       || `<div class="empty"><div class="big">📖</div>${q ? 'No hay platos con ese nombre' : 'Añade platos con sus ingredientes para usarlos en el menú y en la compra.'}</div>`}
     <div style="height:70px"></div><button class="btn fab" data-act="editDish">＋ Nuevo plato</button>`;
 }
+function compraItem(r, i) { const o = { name: r.name, qty: fmtQty(r.total, r.unit), done: false, at: Date.now() + i, cat: catFor(r) }; if (r.brands.length) o.brand = r.brands.join(' / '); return o; }
 function compraData() {
   const T = today(), N = UI.compraN, agg = {}, noIng = new Set();
   for (let i = 1; i <= N; i++) {
@@ -916,7 +973,9 @@ function compraData() {
       if (!(dish.ingredients || []).length) noIng.add(dish.name);
       for (const ing of dish.ingredients || []) {
         const key = norm(ing.name) + '|' + ing.unit;
-        const a = (agg[key] ||= { key, name: ing.name.trim(), unit: ing.unit, total: 0, parts: [] });
+        const a = (agg[key] ||= { key, name: ing.name.trim(), unit: ing.unit, total: 0, parts: [], cat: null, brands: [] });
+        if (ing.cat && !a.cat) a.cat = ing.cat;
+        if (ing.brand && !a.brands.includes(ing.brand)) a.brands.push(ing.brand);
         a.total += Number(ing.amount) || 0;
         a.parts.push({ dish: dish.name, d, meal: ml, amount: Number(ing.amount) || 0 });
       }
@@ -932,13 +991,13 @@ function vCompra() {
   return `<div class="note" style="margin-top:10px">Lo que hace falta para las comidas y cenas de los próximos días (lo de hoy ya debería estar comprado).</div>
     <div class="chips">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button class="chip ${UI.compraN === n ? 'on' : ''}" data-act="compraN" data-n="${n}">+${n}</button>`).join('')}</div>
     <div class="muted small">${UI.compraN === 1 ? 'Mañana' : `De mañana al ${fmtLong(end)}`}</div>
-    <div class="card">${rows.length ? rows.map(r => {
+    <div class="card">${rows.length ? groupByCat(rows).map(([c, rs]) => catHead(c, rs.length) + rs.map(r => {
       const on = !UI.compraOff.has(r.key), open = UI.compraOpen.has(r.key);
       return `<div class="agg"><button class="box ${on ? 'on' : ''}" data-act="compraTog" data-k="${esc(r.key)}">${on ? ICON.check : ''}</button>
-        <span class="nm" data-act="compraOpen" data-k="${esc(r.key)}">${esc(r.name)} <span class="muted small">${r.parts.length > 1 ? `· ${r.parts.length} platos ${open ? '▴' : '▾'}` : open ? '▴' : '▾'}</span></span>
+        <span class="nm" data-act="compraOpen" data-k="${esc(r.key)}">${esc(r.name)}${r.brands.length ? `<span class="brand">${esc(r.brands.join(' / '))}</span>` : ''} <span class="muted small">${r.parts.length > 1 ? `· ${r.parts.length} platos ${open ? '▴' : '▾'}` : open ? '▴' : '▾'}</span></span>
         <span class="qt">${fmtQty(r.total, r.unit)}</span></div>
         ${open ? `<div class="parts">${r.parts.map(x => `<div>${fmtQty(x.amount, r.unit)} · ${esc(x.dish)} <span class="small">(${esc(fmtShort(x.d))}, ${x.meal.toLowerCase()})</span></div>`).join('')}</div>` : ''}`;
-    }).join('') : '<div class="muted">No hay ingredientes para esos días.</div>'}</div>
+    }).join('')).join('') : '<div class="muted">No hay ingredientes para esos días.</div>'}</div>
     ${noIng.length ? `<div class="note">⚠️ Platos sin ingredientes: ${noIng.map(esc).join(', ')}</div>` : ''}
     ${rows.length ? `<div class="actions">
       <button class="btn full" data-act="tempList" ${sel.length ? '' : 'disabled'}>Crear lista de la compra (${sel.length})</button>
@@ -1149,19 +1208,21 @@ function dishSheet(st) {
     <div class="lbl">Ingredientes</div>
     <datalist id="ingNames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     ${st.ings.map((g, i) => `<div class="ingrow">
-      <input id="ig-n-${i}" list="ingNames" placeholder="Ingrediente" value="${esc(g.name)}" data-bind="ings.${i}.name" autocomplete="off">
+      <input id="ig-n-${i}" list="ingNames" placeholder="Ingrediente" value="${esc(g.name)}" data-bind="ings.${i}.name" data-change="sheetRefresh" autocomplete="off">
       <input id="ig-q-${i}" type="number" inputmode="decimal" min="0" step="any" placeholder="Cant." value="${esc(g.qty)}" data-bind="ings.${i}.qty">
       <select data-bind="ings.${i}.unit">${Object.keys(UNITS).map(u => `<option ${g.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
-      <button class="del" data-act="dDelIng" data-n="${i}" aria-label="Quitar">✕</button></div>`).join('')}
+      <button class="del" data-act="dDelIng" data-n="${i}" aria-label="Quitar">✕</button></div>
+      <div class="ingrow2"><select data-bind="ings.${i}.cat" data-change="sheetRefresh"><option value="">${g.name.trim() ? `${CATS[CATI[catOf(g.name)]][1]} ${CATS[CATI[catOf(g.name)]][2]} (auto)` : 'Tipo: automático'}</option>${CATS.map(([k, e, l]) => `<option value="${k}" ${g.cat === k ? 'selected' : ''}>${e} ${l}</option>`).join('')}</select>
+      <input id="ig-b-${i}" placeholder="Marca (opcional)" value="${esc(g.brand || '')}" data-bind="ings.${i}.brand" autocomplete="off"></div>`).join('')}
     <button class="btn ghost sm" data-act="dAddIng">＋ Ingrediente</button>
-    <div class="note">Usa siempre el mismo nombre para un ingrediente (por ejemplo «carne picada») para que se sumen bien en la compra. Las cantidades se guardan en gramos o mililitros.</div>
+    <div class="note">Usa siempre el mismo nombre para un ingrediente (por ejemplo «carne picada») para que se sumen bien en la compra. Las cantidades se guardan en gramos o mililitros. El tipo se pone solo según el nombre; cámbialo si no acierta. La marca sale en la lista de la compra.</div>
     ${sfoot('dSave')}`;
   return h;
 }
 function openDish(id, after) {
   const d = id ? S.dishes[id] : null;
-  const ings = (d?.ingredients || []).map(i => { const [q, u] = toEdit(Number(i.amount) || 0, i.unit); return { name: i.name, qty: q ? String(+q.toFixed(3)) : '', unit: u }; });
-  if (!ings.length) ings.push({ name: '', qty: '', unit: 'g' });
+  const ings = (d?.ingredients || []).map(i => { const [q, u] = toEdit(Number(i.amount) || 0, i.unit); return { name: i.name, qty: q ? String(+q.toFixed(3)) : '', unit: u, cat: i.cat || '', brand: i.brand || '' }; });
+  if (!ings.length) ings.push({ name: '', qty: '', unit: 'g', cat: '', brand: '' });
   openSheet(dishSheet, { id, name: d?.name || '', ings, after });
 }
 
@@ -1271,11 +1332,11 @@ const ACT = {
   pickNew: () => { const s = sheet.st, name = s.q.trim(); const id = put('dishes', { name, ingredients: [], createdAt: Date.now() }); setSlot(s.w, s.d, s.m, s.c, id); closeSheet(); toast('Plato creado. Añádele ingredientes en Recetas.'); },
   // recetas
   editDish: d => openDish(d.id),
-  dAddIng: () => { sheet.st.ings.push({ name: '', qty: '', unit: 'g' }); renderSheet(); setTimeout(() => document.getElementById('ig-n-' + (sheet.st.ings.length - 1))?.focus(), 30); },
+  dAddIng: () => { sheet.st.ings.push({ name: '', qty: '', unit: 'g', cat: '', brand: '' }); renderSheet(); setTimeout(() => document.getElementById('ig-n-' + (sheet.st.ings.length - 1))?.focus(), 30); },
   dDelIng: d => { sheet.st.ings.splice(Number(d.n), 1); renderSheet(); },
   dSave: () => {
     const st = sheet.st, name = (st.name || '').trim(); if (!name) return toast('Ponle un nombre al plato');
-    const ingredients = st.ings.filter(g => g.name.trim()).map(g => { const [u, f] = UNITS[g.unit] || UNITS.g; return { name: g.name.trim(), amount: Math.round((parseFloat(String(g.qty).replace(',', '.')) || 0) * f * 1000) / 1000, unit: u }; });
+    const ingredients = st.ings.filter(g => g.name.trim()).map(g => { const [u, f] = UNITS[g.unit] || UNITS.g; const o = { name: g.name.trim(), amount: Math.round((parseFloat(String(g.qty).replace(',', '.')) || 0) * f * 1000) / 1000, unit: u }; if (g.cat) o.cat = g.cat; if ((g.brand || '').trim()) o.brand = g.brand.trim(); return o; });
     if (st.id) W(store.update('dishes', st.id, { name, ingredients })); else put('dishes', { name, ingredients, createdAt: Date.now() });
     closeSheet(); toast('Plato guardado');
   },
@@ -1292,14 +1353,14 @@ const ACT = {
   compraOpen: d => { UI.compraOpen.has(d.k) ? UI.compraOpen.delete(d.k) : UI.compraOpen.add(d.k); scheduleRender(); },
   tempList: () => {
     const rows = compraData().rows.filter(r => !UI.compraOff.has(r.key)); if (!rows.length) return;
-    const items = {}; rows.forEach((r, i) => { items[nid()] = { name: r.name, qty: fmtQty(r.total, r.unit), done: false, at: Date.now() + i }; });
+    const items = {}; rows.forEach((r, i) => { items[nid()] = compraItem(r, i); });
     const end = addDays(today(), UI.compraN);
-    const id = put('lists', { name: `Compra hasta el ${fmtShort(end).toLowerCase()}`, members: [S.me.uid], items, createdAt: Date.now(), createdBy: S.me.uid });
+    const id = put('lists', { name: `Compra hasta el ${fmtShort(end).toLowerCase()}`, auto: true, members: [S.me.uid], items, createdAt: Date.now(), createdBy: S.me.uid });
     UI.openLists.add(id); toast('Lista de la compra creada'); go('#/comidas/listas');
   },
   toHome: () => {
     const rows = compraData().rows.filter(r => !UI.compraOff.has(r.key)); if (!rows.length) return;
-    const p = {}; rows.forEach((r, i) => { p[`items.${nid()}`] = { name: r.name, qty: fmtQty(r.total, r.unit), done: false, at: Date.now() + i, by: S.me.uid }; });
+    const p = {}; rows.forEach((r, i) => { p[`items.${nid()}`] = { ...compraItem(r, i), by: S.me.uid }; });
     W(store.update('lists', 'casa', p)); toast(`${rows.length} productos añadidos a la Lista de casa`);
   },
   // ajustes

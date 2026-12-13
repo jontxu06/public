@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>にほんご Flashcards</title>
+<meta name="description" content="Tarjetas para aprender japonés">
+<style>
+  :root{
+    color-scheme:dark;
+    --bg:#13151b; --panel:#1c1f29; --panel2:#262a37; --text:#eef0f6; --muted:#9aa1b4;
+    --accent:#e8566e; --accent2:#ff8a5c; --ok:#3fb27f; --fail:#e8566e; --border:#2f3445;
+    --es:#ffd0d8; --shadow:0 6px 24px rgba(0,0,0,.35); --side:290px;
+    --grad:linear-gradient(135deg,var(--accent),var(--accent2));
+  }
+  :root[data-theme="light"]{
+    color-scheme:light;
+    --bg:#f7f3ed; --panel:#ffffff; --panel2:#f0ebe3; --text:#24252e; --muted:#6c7080;
+    --accent:#d6405a; --accent2:#f08a4b; --ok:#2f9d6d; --fail:#d6405a; --border:#ddd4c6;
+    --es:#b02a43; --shadow:0 6px 22px rgba(90,70,40,.12);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);transition:background .25s,color .25s;
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;min-height:100dvh;-webkit-text-size-adjust:100%}
+  .hidden{display:none!important}
+  html{touch-action:manipulation}
+  .jpfont{font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP","Meiryo",system-ui,sans-serif}
+
+  /* ---------- Barra superior ---------- */
+  .topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;
+    background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border);padding:10px 12px;
+    padding-top:max(10px,env(safe-area-inset-top));padding-left:max(12px,env(safe-area-inset-left));
+    padding-right:max(12px,env(safe-area-inset-right))}
+  .iconbtn{background:var(--panel);border:1px solid var(--border);color:var(--text);flex:none;
+    border-radius:12px;width:44px;height:44px;font-size:1.2rem;cursor:pointer;box-shadow:var(--shadow)}
+  .topbar h1{font-size:1rem;margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .spacer{flex:1}
+  /* Selector de ocultar (modo aprender) */
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 14px}
+  .seg button{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:12px;
+    min-height:46px;padding:6px 6px;font-size:.88rem;line-height:1.2;cursor:pointer}
+  .seg button.on{background:var(--grad);border-color:transparent;color:#fff;font-weight:700}
+  /* Recursos extra */
+  .main.ancho{max-width:1100px}
+  .recurso{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;
+    background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px 16px;min-height:56px;
+    margin-bottom:10px;color:var(--text);font-size:1.02rem;font-weight:600;cursor:pointer;box-shadow:var(--shadow)}
+  .recurso-fila{display:flex;gap:8px;margin-bottom:10px;align-items:stretch}
+  .recurso-fila .recurso{margin-bottom:0;flex:1;min-width:0}
+  .abrir-nueva{flex:none;display:flex;align-items:center;justify-content:center;text-align:center;width:112px;
+    min-height:56px;padding:6px 8px;border-radius:14px;border:1px solid var(--border);background:var(--panel2);
+    color:var(--text);font-size:.85rem;font-weight:600;line-height:1.2;text-decoration:none;box-shadow:var(--shadow)}
+  .abrir-nueva:active{transform:scale(.97)}
+  .visor{border:1px solid var(--border);border-radius:14px;overflow:hidden;background:#fff;
+    height:calc(100vh - 230px);height:calc(100dvh - 230px);min-height:380px}
+  .visor iframe{width:100%;height:100%;border:0;display:block}
+  .hint a{color:var(--accent);font-weight:700}
+  /* Botón de dirección (un clic = media vuelta) */
+  .dirwrap{perspective:600px;margin-top:8px}
+  .dirbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:48px;
+    background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:12px;
+    font-size:.95rem;font-weight:600;cursor:pointer;padding:8px 10px}
+  .dirico{font-size:1.2rem;color:var(--accent)}
+  .dirbtn.giro{animation:media .3s ease-in-out}
+  @keyframes media{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+  @media (prefers-reduced-motion:reduce){.dirbtn.giro{animation:none}}
+  #printArea{display:none}
+
+  /* ---------- Menú lateral ---------- */
+  .side{position:fixed;top:0;left:0;bottom:0;width:min(300px,86vw);z-index:30;
+    background:var(--panel);border-right:1px solid var(--border);padding:0;display:flex;flex-direction:column;overflow:hidden;
+    transform:translateX(-100%);transition:transform .25s;box-shadow:var(--shadow)}
+  .side-fixed{flex:none;padding:14px 14px 12px;padding-top:max(14px,env(safe-area-inset-top));
+    border-bottom:1px solid var(--border);background:var(--panel)}
+  .side-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+    padding:0 14px max(28px,env(safe-area-inset-bottom))}
+  .side-fixed .modes{margin-top:12px}
+  .side.open{transform:none}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;display:none}
+  .overlay.show{display:block}
+  .side-head{display:flex;justify-content:space-between;align-items:center}
+  .brand{font-size:1.4rem;font-weight:800;background:var(--grad);-webkit-background-clip:text;
+    background-clip:text;color:transparent}
+  .brand small{display:block;font-size:.72rem;font-weight:500;color:var(--muted);-webkit-text-fill-color:var(--muted)}
+  .close{background:none;border:none;color:var(--muted);font-size:1.5rem;cursor:pointer;width:44px;height:44px}
+  h2{font-size:.74rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:22px 0 9px}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .blocks{display:grid;grid-template-columns:1fr;gap:8px}
+  .mode{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:12px;
+    padding:10px 6px;min-height:46px;cursor:pointer;font-size:.9rem;line-height:1.2;transition:.15s;text-align:center}
+  .blocks .mode{text-align:left;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+  .blocks .mode small{opacity:.75;font-size:.78rem}
+  .mode.on{background:var(--grad);border-color:transparent;color:#fff;font-weight:700}
+
+  /* Árbol de apartados */
+  .tree{margin:-2px 0 6px 20px}
+  .tree-tools{font-size:.9rem;color:var(--muted);margin-left:-5px}
+  .stem{height:12px;border-left:2px solid var(--border);margin-left:0}
+  .branch{position:relative;padding:4px 0 4px 24px}
+  .branch::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:2px solid var(--border)}
+  .branch:last-child::before{bottom:50%}
+  .conn{position:absolute;left:0;top:50%;width:20px;border-top:2px solid var(--border);transform:translateY(-1px)}
+  .conn::after{content:"";position:absolute;right:-3px;top:-6px;border-left:7px solid var(--border);
+    border-top:5px solid transparent;border-bottom:5px solid transparent}
+  .chip{background:var(--panel2);color:var(--text);border:1px solid var(--border);
+    border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;font-size:.92rem;transition:.15s;
+    display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left}
+  .chip.on{background:var(--grad);border-color:transparent;color:#fff;font-weight:600}
+  .chip small{opacity:.75;margin-left:6px}
+  .sro{display:block;font-style:normal;font-size:.72rem;font-weight:400;opacity:.8;line-height:1.2}
+  .mode .sro{display:inline;font-size:.8rem}
+  .theme-title span:first-child{min-width:0;padding-right:8px}
+  .mini{background:none;border:none;color:var(--muted);cursor:pointer;font-size:.9rem;
+    text-decoration:underline;padding:10px 10px;min-height:44px;text-transform:none;letter-spacing:0}
+  label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
+  select{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);
+    border-radius:12px;padding:12px 10px;font-size:16px;margin-bottom:10px}
+  .btn{background:var(--grad);color:#fff;border:none;border-radius:14px;padding:15px 20px;min-height:52px;
+    font-size:1.05rem;cursor:pointer;width:100%;font-weight:700;box-shadow:var(--shadow);transition:transform .1s}
+  .btn:active{transform:scale(.98)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn.ghost{background:var(--panel2);border:1px solid var(--border);color:var(--text);font-weight:500;box-shadow:none}
+  .btn.ok{background:var(--ok)} .btn.fail{background:var(--fail)}
+
+  /* ---------- Contenido ---------- */
+  .main{padding:18px 16px calc(40px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+  .sub{color:var(--muted);font-size:.95rem;margin:0 0 14px}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:22px;box-shadow:var(--shadow)}
+  .actions{display:flex;gap:10px;margin-top:18px}
+  .center{text-align:center}
+  .big-num{font-size:3.2rem;font-weight:800;margin:4px 0;background:var(--grad);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+
+  /* Modo aprender */
+  .theme-title{font-size:.85rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);
+    margin:26px 0 10px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
+  .theme-title span:last-child{background:var(--panel2);border-radius:999px;padding:2px 10px;font-size:.78rem}
+  .item{background:var(--panel);border:1px solid var(--border);border-left:5px solid var(--accent);
+    border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;flex-direction:column;gap:2px;
+    box-shadow:var(--shadow);cursor:pointer}
+  .item .jp{font-size:1.5rem;line-height:1.3;transition:filter .15s}
+  .item .ro{font-size:1.5rem;opacity:.85;transition:filter .15s}
+  .item .es-txt{font-size:1.08rem;color:var(--es);margin-top:6px;font-weight:600;transition:filter .15s}
+  .item .nt{font-size:.85rem;color:var(--muted);font-style:italic;margin-top:2px;transition:filter .15s}
+  .h-es .item:not(.visto) .es-txt,
+  .h-es .item:not(.visto) .nt{filter:blur(8px);user-select:none}
+  .h-jp .item:not(.visto) .jp,
+  .h-jp .item:not(.visto) .ro{filter:blur(9px);user-select:none}
+
+  /* Flashcards */
+  .top{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--muted);margin-bottom:10px}
+  .top #posicion,.top #resTitulo{font-weight:700;font-size:1.05rem}
+  .salir{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;border-radius:12px;
+    border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:1.05rem;
+    font-weight:600;cursor:pointer;box-shadow:var(--shadow);transition:transform .1s}
+  .salir:active{transform:scale(.97)}
+  .bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-bottom:16px}
+  .bar>div{height:100%;background:var(--grad);width:0;transition:width .3s;border-radius:99px}
+  .scene{perspective:1200px;cursor:pointer}
+  .card{position:relative;width:100%;height:clamp(270px,calc(100vh - 340px),440px);height:clamp(270px,calc(100dvh - 340px),440px);transition:transform .5s;transform-style:preserve-3d}
+  .card.flipped{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+    background:linear-gradient(160deg,var(--panel),var(--panel2));border:1px solid var(--border);
+    border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:46px 18px 20px;overflow:hidden;text-align:center;box-shadow:var(--shadow)}
+  .fc{display:flex;flex-direction:column;align-items:center;max-width:100%}
+  .face.back{transform:rotateY(180deg)}
+  .tag{position:absolute;top:14px;left:16px;max-width:calc(100% - 32px);font-size:.74rem;color:var(--muted);
+    background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:3px 10px}
+  .big{font-size:calc(2.1rem*var(--k,1));line-height:1.25;word-break:break-word;font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP","Meiryo",system-ui,sans-serif}
+  .big.es{font-size:calc(1.9rem*var(--k,1));font-family:system-ui,sans-serif;font-weight:700;overflow-wrap:break-word}
+  .read{opacity:.85;margin-top:12px;font-size:calc(2.1rem*var(--k,1));letter-spacing:.02em;overflow-wrap:break-word}
+  /* Tarjetas con varias líneas (país · idioma · persona) */
+  .rows{display:flex;flex-direction:column;gap:10px;align-items:center}
+  .row{display:flex;align-items:baseline;justify-content:center;gap:12px;flex-wrap:wrap}
+  .big.sm{font-size:calc(1.6rem*var(--k,1))}
+  .row .read{margin-top:0;font-size:calc(1.6rem*var(--k,1))}
+  .big.es.multi{font-size:calc(1.45rem*var(--k,1));line-height:1.6;white-space:pre-line}
+  .item .rows{align-items:flex-start;gap:2px}
+  .item .row{justify-content:flex-start;gap:12px}
+  .item .rows .jp,.item .rows .ro{font-size:1.3rem}
+  .item .es-txt{white-space:pre-line}
+  .note{color:var(--muted);margin-top:12px;font-size:max(.7rem,calc(.9rem*var(--k,1)));font-style:italic}
+  .hint{text-align:center;color:var(--muted);font-size:.8rem;margin-top:14px}
+  .stats{display:flex;gap:12px;margin:16px 0}
+  .stat{flex:1;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px;
+    text-align:center;box-shadow:var(--shadow)}
+  .stat b{display:block;font-size:2rem}
+  ul.fails{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:.95rem;line-height:1.6}
+
+  /* Gestos en móvil */
+  .scene{touch-action:pan-y;will-change:transform}
+  .scene[data-dir="ok"] .face{box-shadow:0 0 0 3px var(--ok),var(--shadow)}
+  .scene[data-dir="fail"] .face{box-shadow:0 0 0 3px var(--fail),var(--shadow)}
+  .scene.shake{animation:shake .35s}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}
+    40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+  .hint.warn{color:var(--accent);font-weight:700}
+
+  /* Escritorio: menú siempre visible */
+  .listo{margin-top:22px}
+  @media (min-width:900px){
+    .listo{display:none}
+    :root{--side:290px}
+    .side{transform:none;box-shadow:none;width:var(--side)}
+    .overlay{display:none!important}
+    .burger,.close{display:none}
+    body{padding-left:var(--side)}
+  }
+
+  /* ---------- Documento (vista previa en pantalla = lo que se imprime) ---------- */
+  .doc{color:#000;font-size:14px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .doc h1{font-size:1.5em;margin:0 0 .2em}
+  .doc .pmeta{margin:0 0 1em;color:#555;font-size:.9em}
+  .doc h2{font-size:1.3em;margin:0 0 .5em;padding-bottom:.2em;border-bottom:2px solid #d94b5b;
+    color:#000;text-transform:none;letter-spacing:0}
+  .doc section.nueva{margin-top:2em;padding-top:1.2em;border-top:2px dashed #bbb}
+  .doc table{width:100%;border-collapse:collapse;margin:0 0 1.2em;table-layout:fixed}
+  .doc caption{caption-side:top;text-align:left;font-weight:700;font-size:1.05em;padding:.2em 0;break-after:avoid}
+  .doc th{background:#f1e4e6;text-align:left;font-size:.9em;padding:.25em .5em;border:1px solid #bbb}
+  .doc td{padding:.2em .5em;border:1px solid #ccc;vertical-align:top;line-height:1.3;overflow-wrap:anywhere}
+  .doc tr{break-inside:avoid}
+  .doc td.j{font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP","Meiryo",system-ui,sans-serif;font-size:1.1em}
+  .doc th:nth-child(1),.doc td.j{width:30%} .doc th:nth-child(2),.doc td.r{width:30%} .doc th:nth-child(3),.doc td.e{width:40%}
+  .doc .snota{margin:-.6em 0 1.2em;padding:0;background:none;border:0;border-radius:0;font-size:.95em;font-style:italic;color:#444}
+  .snota{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);font-size:.95rem}
+  .doc .nt{display:block;color:#555;font-size:.85em;font-style:italic}
+  .papel{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 14px;box-shadow:var(--shadow);margin-top:6px}
+  @media (max-width:600px){.papel{padding:14px 10px}.papel .doc{font-size:12px}}
+  .salir.imprimir{background:var(--grad);color:#fff;border-color:transparent}
+  #docAcciones{display:flex;justify-content:space-between;gap:10px;margin-bottom:10px}
+  @media print{
+    @page{size:A4;margin:11mm}
+    html,body{background:#fff!important;color:#000!important}
+    body{padding-left:0!important;min-height:0!important}
+    body>*:not(#printArea){display:none!important}
+    #printArea{display:block!important;font-size:9pt}
+    #printArea section.nueva{break-before:page;margin-top:0;padding-top:0;border-top:0}
+    #printArea table{margin-bottom:4mm}
+    #printArea table.corta{break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ MENÚ LATERAL ============ -->
+<div class="overlay" id="overlay"></div>
+<aside class="side" id="side">
+  <div class="side-fixed">
+    <div class="side-head">
+      <div class="brand">にほんご<small>Flashcards de clase</small></div>
+      <button class="close" id="cerrar" aria-label="Cerrar menú">✕</button>
+    </div>
+    <div class="modes">
+      <button class="mode" id="mLearn">📖 Aprender</button>
+      <button class="mode" id="mFlash">🃏 Flashcards</button>
+      <button class="mode" id="mRes">🔗 Recursos extra</button>
+      <button class="mode" id="mPrint">🖨 Imprimir recursos</button>
+    </div>
+    <div class="dirwrap">
+      <button class="dirbtn" id="dirBtn" aria-live="polite" title="Tocar para dar la vuelta">
+        <span class="dirico" aria-hidden="true">⇄</span><span id="dirTxt">Español → Japonés</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="side-scroll">
+    <div id="sideBody">
+      <h2>Bloque</h2>
+      <div class="blocks" id="listaBloques"></div>
+    </div>
+    <button class="btn listo" id="listo">Listo</button>
+  </div>
+</aside>
+
+<!-- ============ CONTENIDO ============ -->
+<header class="topbar">
+  <button class="iconbtn burger" id="abrir" aria-label="Abrir o cerrar opciones">⋮</button>
+  <h1 id="titulo">Flashcards</h1>
+  <span class="spacer"></span>
+  <button class="iconbtn" id="temaBtn" aria-label="Cambiar modo claro/oscuro" title="Modo claro / oscuro">🌙</button>
+</header>
+
+<main class="main">
+
+  <!-- Modo aprender -->
+  <section id="vLearn">
+    <div class="seg" id="ocultarSeg" role="group" aria-label="Ocultar texto">
+      <button data-v="none" class="on">👁 Sin ocultar</button>
+      <button data-v="es">Ocultar español</button>
+      <button data-v="jp">Ocultar japonés</button>
+    </div>
+    <p class="sub" id="learnCount"></p>
+    <div id="learnList"></div>
+    <div class="actions"><button class="btn" id="irRepasar">Repasar esto con flashcards →</button></div>
+  </section>
+
+  <!-- Recursos extra -->
+  <section id="vRes" class="hidden">
+    <div id="resLista">
+      <p class="sub">Elige un recurso: se abre aquí dentro, sin salir de la app.</p>
+      <div id="resBtns"></div>
+    </div>
+    <div id="resVisor" class="hidden">
+      <div class="top"><span id="resTitulo"></span><button class="salir" id="resSalir" aria-label="Salir del recurso">← Salir</button></div>
+      <div class="visor"><iframe id="resFrame" title="Recurso" allow="fullscreen" referrerpolicy="no-referrer"></iframe></div>
+      <p class="hint">¿No se ve nada? Esa web no permite mostrarse dentro de otra. <a id="resAbrir" href="#" target="_blank" rel="noopener">Abrir en pestaña nueva ↗</a></p>
+    </div>
+  </section>
+
+  <!-- Vista previa del material (imprimir / PDF) -->
+  <section id="vDoc" class="hidden">
+    <div id="docAcciones">
+      <button class="salir" id="docSalir" aria-label="Salir de la vista previa">← Salir</button>
+      <button class="salir imprimir" id="docPrint">🖨 Imprimir / PDF</button>
+    </div>
+    <div class="papel"><div class="doc" id="docPrev"></div></div>
+    <p class="hint">Es la vista previa de lo que se imprime. Con «Imprimir / PDF» puedes imprimirlo o elegir «Guardar como PDF».</p>
+  </section>
+
+  <!-- Inicio flashcards -->
+  <section id="vFlash" class="hidden">
+    <div class="panel center">
+      <p class="sub" id="flashBloque" style="margin-bottom:0"></p>
+      <div class="big-num" id="flashCount">0</div>
+      <button class="btn" id="empezar">Empezar</button>
+    </div>
+    <p class="hint">Elige bloque y apartados en el menú ⋮</p>
+  </section>
+
+  <!-- Estudio -->
+  <section id="vStudy" class="hidden">
+    <div class="top"><span id="posicion"></span><button class="salir" id="salir" aria-label="Salir de la sesión">← Salir</button></div>
+    <div class="bar"><div id="barra"></div></div>
+    <div class="scene" id="scene">
+      <div class="card" id="card">
+        <div class="face front" id="front"></div>
+        <div class="face back" id="back"></div>
+      </div>
+    </div>
+    <div class="hint" id="hint">Toca la tarjeta para girarla · Teclado: Espacio, 1 = fallé, 2 = la sabía</div>
+    <div class="actions">
+      <button class="btn fail" id="btnFail">✗ Fallé</button>
+      <button class="btn ok" id="btnOk">✓ La sabía</button>
+    </div>
+  </section>
+
+  <!-- Resultado -->
+  <section id="vEnd" class="hidden">
+    <h2 style="margin-top:4px">Sesión terminada</h2>
+    <div class="stats">
+      <div class="stat"><b id="sOk" style="color:var(--ok)">0</b>acertadas</div>
+      <div class="stat"><b id="sFail" style="color:var(--fail)">0</b>falladas</div>
+      <div class="stat"><b id="sPct">0%</b>de acierto</div>
+    </div>
+    <div class="panel hidden" id="failsBox">
+      <strong>Para repasar (falladas):</strong>
+      <ul class="fails" id="failsList"></ul>
+    </div>
+    <div class="panel hidden" id="okBox" style="margin-top:12px">
+      <strong>Las que sabías:</strong>
+      <ul class="fails" id="okList"></ul>
+    </div>
+    <div class="actions">
+      <button class="btn" id="repetirFallos">Repetir las falladas</button>
+      <button class="btn ghost" id="volver">Volver</button>
+    </div>
+  </section>
+
+</main>
+
+<!-- Contenido para imprimir (se rellena al pulsar «Imprimir recursos») -->
+<div id="printArea" class="doc"></div>
+
+<script>
+/* ==========================================================================
+   TU TEMARIO  —  ESTO ES LO ÚNICO QUE TIENES QUE EDITAR
+   --------------------------------------------------------------------------
+   Estructura:   BLOQUE  →  SUBBLOQUES  →  CARTAS
+
+   Bloque (solo se puede estudiar uno a la vez):
+     id, nombre, icono, subbloques: [ ... ]
+
+   Subbloque (dentro de un bloque puedes elegir todos o solo algunos):
+     id      → identificador único dentro del bloque, sin espacios
+     nombre  → como se verá en pantalla
+     cartas  → lista de [japonés, romaji, español, nota opcional]
+
+   Si un bloque tiene un solo subbloque, no se muestra el árbol de apartados.
+   ========================================================================== */
+const BLOQUES = [
+  {
+    id: "expresiones", nombre: "Expresiones", icono: "💬",
+    subbloques: [
+      {
+        id: "saludos", nombre: "Saludos y cortesía",
+        cartas: [
+          ["おはようございます", "ohayoo gozaimasu", "Buenos días"],
+          ["こんにちは", "konnichiwa", "Hola / Buenas tardes"],
+          ["こんばんは", "konbanwa", "Buenas noches (al encontrarse)"],
+          ["おやすみなさい", "oyasuminasai", "Descansa / Buenas noches (al irse a dormir)"],
+          ["さようなら", "sayoonara", "Adiós"],
+          ["はじめまして", "hajimemashite", "Buenas, me presento", "Se dice al conocer a alguien por primera vez"],
+          ["どうぞよろしくおねがいします", "doozo yoroshiku onegaishimasu", "Encantado/a de conocerte", "Se dice al presentarse"],
+          ["もういちどおねがいします", "moo ichido onegaishimasu", "Otra vez, por favor"],
+          ["ありがとうございます", "arigatoo gozaimasu", "Gracias"],
+          ["どういたしまして", "doo itashimashite", "De nada (respuesta a gracias)"],
+          ["いえいえ", "ie ie", "De nada (informal)"],
+          ["おねがい", "onegai", "Por favor", "Más educado: おねがいします (onegai shimasu)"],
+          ["すみません", "sumimasen", "Perdón por interrumpir / Disculpe"],
+          ["ごめんなさい", "gomen nasai", "Lo siento", "Cuando te sientes mal por lo que ha pasado"],
+          ["しつれいします", "shitsuree shimasu", "Permiso / Perdón por molestar"],
+          ["いただきます", "itadakimasu", "Que aproveche", "Se dice antes de comer"],
+          ["ごちそうさまでした", "gochisoosama deshita", "Gracias por la comida", "Se dice después de comer"],
+          ["いってきます", "ittekimasu", "Me voy (al salir de casa)", "Lo dice quien sale"],
+          ["いってらっしゃい", "itterasshai", "Que te vaya bien", "Lo dice quien se queda en casa a quien se va"],
+          ["ただいま", "tadaima", "Ya estoy en casa", "Se dice al llegar a casa"],
+          ["おかえりなさい", "okaerinasai", "Bienvenido a casa", "Lo dice quien está en casa a quien llega"],
+        ]
+      },
+      {
+        id: "respuestas", nombre: "Respuestas y reacciones",
+        cartas: [
+          ["はい", "hai", "Sí"],
+          ["いいえ", "iie", "No"],
+          ["げんきです", "genki desu", "Estoy bien"],
+          ["まあまあです", "maamaa desu", "Estoy kili-kolo", "Equivale a «así así» o «regular»"],
+          ["げんきじゃありません", "genki ja arimasen", "No estoy bien"],
+          ["はい、できます", "hai, dekimasu", "Sí, puedo hablarlo"],
+          ["はい、すこしできます", "hai, sukoshi dekimasu", "Sí, puedo hablarlo un poquito"],
+          ["べんきょうちゅうです", "benkyoochuu desu", "Lo estoy estudiando"],
+          ["いいえ、できません", "iie, dekimasen", "No puedo / No sé"],
+          ["そうですね", "soo desu ne", "Ah, ya veo", "También: estás de acuerdo con alguien"],
+          ["はい、そうですね", "hai, soo desu ne", "Sí, así es"],
+          ["そうですか", "soo desu ka", "¿Ah, sí?"],
+          ["わかりません", "wakarimasen", "No lo sé"],
+          ["ちょっとまってください", "chotto matte kudasai", "Espera un poco, por favor"],
+          ["わたしです", "watashi desu", "Soy yo"],
+        ]
+      },
+      {
+        id: "preguntas", nombre: "Preguntas", jp: "しつもん", ro: "Shitsumon",
+        cartas: [
+          ["げんきですか", "genki desu ka", "¿Estás bien?"],
+          ["おなまえは？", "onamae wa?", "¿Cómo te llamas?"],
+          ["かれのおなまえは？", "kare no onamae wa?", "¿Cuál es su nombre? (de él)"],
+          ["かのじょのおなまえは？", "kanojo no onamae wa?", "¿Cuál es su nombre? (de ella)"],
+          ["どちらからですか", "dochira kara desu ka", "¿De dónde eres?"],
+          ["なにごができますか", "nanigo ga dekimasu ka", "¿Qué idiomas puedes hablar?"],
+          ["〜ご、できますか", "~go, dekimasu ka", "¿Puedes hablar este idioma?", "Pon el idioma delante. Ej.: にほんご、できますか (Nihongo, dekimasu ka)"],
+          ["くには？", "kuni wa?", "¿Qué país es?"],
+          ["すうじは？", "suuji wa?", "¿Qué número es?"],
+          ["おしごとは？", "oshigoto wa?", "¿Cuál es su trabajo?"],
+          ["ばしょは？", "basho wa?", "¿Cuál es el lugar?"],
+          ["だれ", "dare", "¿Quién?"],
+          ["だれの", "dare no", "¿De quién?"],
+          ["どこ", "doko", "¿Dónde?"],
+          ["どこにすんでいますか", "doko ni sunde imasu ka", "¿Dónde vives?"],
+          ["かぞくはどこにすんでいますか", "kazoku wa doko ni sunde imasu ka", "¿Dónde vive tu familia?"],
+          ["なにご", "nanigo", "¿Qué idioma?"],
+          ["だれですか", "dare desu ka", "¿Quién es?"],
+          ["だれのノートですか", "dare no nooto desu ka", "¿De quién es el cuaderno?", "だれの = ¿de quién?"],
+          ["あなたはたなかさんですか", "anata wa Tanaka san desu ka", "¿Eres Tanaka?"],
+          ["かんこくじんですか", "Kankokujin desu ka", "¿Es coreano/a?"],
+          ["これはえんぴつですか", "kore wa enpitsu desu ka", "¿Esto es un lápiz?"],
+          ["あれはとけいですか", "are wa tokee desu ka", "¿Aquello es un reloj?"],
+          ["それもかばんですか", "sore mo kaban desu ka", "¿Eso también es un bolso?"],
+          ["つくえですか", "tsukue desu ka", "¿Es un escritorio?", "Para preguntar, añade か al final"],
+          ["えいごのきょうかしょですか", "eego no kyookasho desu ka", "¿Es un libro de texto de inglés?"],
+          ["おじいさんはなんさいですか", "ojiisan wa nansai desu ka", "¿Cuántos años tiene (tu) abuelo?"],
+        ]
+      },
+      {
+        id: "estructuras", nombre: "Estructuras",
+        cartas: [
+          ["〜は〜です", "~ wa ~ desu", "〜 es 〜", "は se lee «wa» (partícula de tema) · です = ser/estar"],
+          ["〜は〜じゃありません", "~ wa ~ ja arimasen", "〜 no es 〜", "Forma negativa de です"],
+          ["〜ですか", "~ desu ka", "¿〜?", "Para preguntar se añade か al final"],
+          ["はい、〜です", "hai, ~ desu", "Sí, es 〜"],
+          ["いいえ、〜じゃありません", "iie, ~ ja arimasen", "No, no es 〜"],
+          ["〜も〜です", "~ mo ~ desu", "〜 también es 〜", "も = «también» (o «tampoco» con negativo); sustituye a は"],
+          ["〜の〜", "~ no ~", "〜 de 〜", "の = «de»: primero el dueño y luego la cosa"],
+          ["〜にすんでいます", "~ ni sunde imasu", "Vivir en 〜", "Primero el sitio y luego にすんでいます"],
+          ["わたしはビルバオにすんでいます", "watashi wa Birubao ni sunde imasu", "Yo vivo en Bilbao"],
+          ["あにはとうきょうにすんでいます", "ani wa Tookyoo ni sunde imasu", "Mi hermano mayor vive en Tokio"],
+          ["かぞくはスペインにすんでいます", "kazoku wa Supein ni sunde imasu", "Mi familia vive en España"],
+          ["はじめまして。わたしは＿＿です。どうぞよろしくおねがいします。", "hajimemashite. watashi wa ___ desu. doozo yoroshiku onegaishimasu",
+            "Presentación: Buenas, me presento. Yo soy ___. Encantado/a de conocerte"],
+        ]
+      },
+    ]
+  },
+
+  {
+    id: "vocabulario", nombre: "Vocabulario", icono: "📚", jp: "ごい", ro: "Goi",
+    subbloques: [
+      {
+        id: "pronombres", nombre: "Pronombres",
+        cartas: [
+          ["わたし", "watashi", "Yo"],
+          ["あなた", "anata", "Tú"],
+          ["かれ", "kare", "Él"],
+          ["かのじょ", "kanojo", "Ella"],
+          ["わたしたち / わたしら", "watashitachi / watashira", "Nosotros / Nosotras"],
+          ["あなたたち / あなたら", "anatatachi / anatara", "Vosotros / Vosotras"],
+          ["かれら / かれたち", "karera / karetachi", "Ellos"],
+          ["かのじょたち / かのじょら", "kanojotachi / kanojora", "Ellas"],
+        ]
+      },
+      {
+        id: "demostrativos", nombre: "Esto, eso, aquello",
+        nota: "Se usa así: これ / それ / あれ + は + ___  (kore / sore / are + wa + ___)",
+        cartas: [
+          ["これ", "kore", "Esto"],
+          ["それ", "sore", "Eso"],
+          ["あれ", "are", "Aquello"],
+        ]
+      },
+      {
+        id: "tratamientos", nombre: "Tratamientos",
+        cartas: [
+          ["さん", "san", "Sr. / Sra.", "Con desconocidos o en entornos formales · Ej.: たなかさん (Tanaka san)"],
+          ["さま", "sama", "Estimado/a Sr. / Sra.", "Para alguien en posición superior, como un cliente · Ej.: まえださま (Maeda sama)"],
+          ["くん", "kun", "-ito (afectivo, chicos)", "Con niños y amigos varones · Ej.: ゆうたくん (Yuuta kun)"],
+          ["ちゃん", "chan", "-ita (afectivo, chicas)", "Con niñas y amigas · Ej.: はるちゃん (Haru chan, «Harucita»)"],
+        ]
+      },
+      {
+        id: "mia", nombre: "Mi familia", jp: "わたしのかぞく", ro: "Watashi no kazoku",
+        cartas: [
+          ["かぞく", "kazoku", "Familia"],
+          ["そふ", "sofu", "Mi abuelo"],
+          ["そぼ", "sobo", "Mi abuela"],
+          ["ちち", "chichi", "Mi padre"],
+          ["はは", "haha", "Mi madre"],
+          ["あに", "ani", "Mi hermano mayor"],
+          ["あね", "ane", "Mi hermana mayor"],
+          ["おとうと", "otooto", "Mi hermano pequeño"],
+          ["いもうと", "imooto", "Mi hermana pequeña"],
+          ["こども", "kodomo", "Mis hijos / Niño/s"],
+          ["おっと", "otto", "Mi marido"],
+          ["つま", "tsuma", "Mi mujer"],
+          ["ともだち", "tomodachi", "Amigo/a"],
+        ]
+      },
+      {
+        id: "otros", nombre: "Familia de otros", jp: "ほかのひとのかぞく", ro: "Hoka no hito no kazoku",
+        cartas: [
+          ["おじいさん", "ojiisan", "Abuelo", "Para la familia de otra persona"],
+          ["おばあさん", "obaasan", "Abuela"],
+          ["おとうさん", "otoosan", "Padre"],
+          ["おかあさん", "okaasan", "Madre"],
+          ["おにいさん", "oniisan", "Hermano mayor"],
+          ["おねえさん", "oneesan", "Hermana mayor"],
+          ["おとうとさん", "otootosan", "Hermano pequeño"],
+          ["いもうとさん", "imootosan", "Hermana pequeña"],
+          ["おこさん", "okosan", "El/los hijo/s de otro"],
+          ["ごしゅじん", "goshujin", "Marido"],
+          ["おくさん", "okusan", "Mujer"],
+        ]
+      },
+      {
+        id: "trabajos", nombre: "Trabajos", jp: "しごと", ro: "Shigoto",
+        cartas: [
+          ["きょうし", "kyooshi", "Profesor/a"],
+          ["せんせい", "sensee", "Persona que domina una materia concreta (también profesor/a, maestro/a)", "También se usa para dirigirse a un profesor"],
+          ["がくせい", "gakusee", "Estudiante"],
+          ["かいしゃいん", "kaishain", "Empleado/a de una empresa"],
+          ["しゅふ", "shufu", "Amo/a de casa"],
+          ["ぎんこういん", "ginkooin", "Empleado/a de un banco", "Banquero/a"],
+          ["けんきゅうしゃ", "kenkyuusha", "Investigador/a"],
+          ["こうむいん", "koomuin", "Funcionario/a"],
+          ["エンジニア", "enjinia", "Ingeniero/a"],
+        ]
+      },
+      {
+        id: "lugares", nombre: "Lugares de trabajo", jp: "ばしょ", ro: "Basho",
+        cartas: [
+          ["かいしゃ", "kaisha", "Empresa"],
+          ["ぎんこう", "ginkoo", "Banco"],
+          ["がっこう", "gakkoo", "Colegio"],
+          ["だいがく", "daigaku", "Universidad"],
+          ["びょういん", "byooin", "Hospital"],
+        ]
+      },
+      {
+        id: "oficina", nombre: "Material de oficina y clase",
+        cartas: [
+          ["ノート", "nooto", "Cuaderno"],
+          ["えんぴつ", "enpitsu", "Lápiz"],
+          ["シャーペン", "shaapen", "Portaminas"],
+          ["ボールペン", "boorupen", "Bolígrafo"],
+          ["けしゴム", "keshigomu", "Goma de borrar"],
+          ["じしょ", "jisho", "Diccionario"],
+          ["きょうかしょ", "kyookasho", "Libro de texto"],
+          ["パソコン", "pasokon", "Ordenador / Portátil"],
+          ["シーディー", "shiidii", "CD"],
+        ]
+      },
+      {
+        id: "mobiliario", nombre: "Mobiliario",
+        cartas: [
+          ["つくえ", "tsukue", "Escritorio"],
+          ["いす", "isu", "Silla"],
+          ["まど", "mado", "Ventana"],
+          ["ドア", "doa", "Puerta"],
+          ["ごみばこ", "gomibako", "Papelera / Contenedor de basura"],
+          ["ホワイトボード", "howaito boodo", "Pizarra blanca"],
+          ["カーテン", "kaaten", "Cortinas"],
+          ["テレビ", "terebi", "Televisión"],
+        ]
+      },
+      {
+        id: "personales", nombre: "Objetos personales",
+        cartas: [
+          ["かさ", "kasa", "Paraguas"],
+          ["かばん", "kaban", "Bolso / Maleta / Maletín"],
+          ["くつ", "kutsu", "Zapatos"],
+          ["けいたい", "keetai", "Móvil", "Forma completa: けいたいでんわ (keetai denwa)"],
+          ["とけい", "tokee", "Reloj"],
+          ["めがね", "megane", "Gafas"],
+        ]
+      },
+      {
+        id: "clase", nombre: "Palabras de clase",
+        cartas: [
+          ["なまえ", "namae", "Nombre"],
+          ["しごと", "shigoto", "Trabajo"],
+          ["ばしょ", "basho", "Lugar"],
+          ["くに", "kuni", "País"],
+          ["すうじ", "suuji", "Número"],
+          ["しつもん", "shitsumon", "Pregunta"],
+          ["こたえ", "kotae", "Respuesta"],
+          ["ごい", "goi", "Vocabulario"],
+          ["ものがたり", "monogatari", "Historia, cuento, relato"],
+          ["じゃあ", "jaa", "Entonces / Pues"],
+          ["おわり", "owari", "Fin"],
+        ]
+      },
+      {
+        id: "paises", nombre: "Países e idiomas", jp: "くに", ro: "Kuni",
+        // Una tarjeta por país: cada línea = país / idioma / persona (separadas con \n)
+        cartas: [
+          ["くに", "kuni", "País"],
+          ["じん", "jin", "Persona de… (sufijo de gentilicio)", "Se añade al nombre del país: país + じん"],
+          ["ご", "go", "Idioma (sufijo)", "Se añade al nombre del país: país + ご"],
+          ["にほん\nにほんご\nにほんじん", "Nihon\nNihongo\nNihonjin",
+            "Japón\nJaponés (idioma)\nJaponés/a (persona)"],
+          ["かんこく\nかんこくご\nかんこくじん", "Kankoku\nKankokugo\nKankokujin",
+            "Corea\nCoreano (idioma)\nCoreano/a (persona)"],
+          ["ちゅうごく\nちゅうごくご\nちゅうごくじん", "Chuugoku\nChuugokugo\nChuugokujin",
+            "China\nChino (idioma)\nChino/a (persona)"],
+          ["ドイツ\nドイツご\nドイツじん", "Doitsu\nDoitsugo\nDoitsujin",
+            "Alemania\nAlemán (idioma)\nAlemán/a (persona)"],
+          ["スペイン\nスペインご\nスペインじん", "Supein\nSupeingo\nSupeinjin",
+            "España\nEspañol (idioma)\nEspañol/a (persona)"],
+          ["フランス\nフランスご\nフランスじん", "Furansu\nFuransugo\nFuransujin",
+            "Francia\nFrancés (idioma)\nFrancés/a (persona)"],
+          ["タイ\nタイご\nタイじん", "Tai\nTaigo\nTaijin",
+            "Tailandia\nTailandés (idioma)\nTailandés/a (persona)"],
+          ["ポルトガル\nポルトガルご\nポルトガルじん", "Porutogaru\nPorutogarugo\nPorutogarujin",
+            "Portugal\nPortugués (idioma)\nPortugués/a (persona)"],
+          ["イギリス\nえいご\nイギリスじん", "Igirisu\nEego\nIgirisujin",
+            "Inglaterra\nInglés (idioma)\nInglés/a (persona)", "Excepción: el idioma es えいご, no イギリスご"],
+          ["エジプト\nエジプトじん", "Ejiputo\nEjiputojin",
+            "Egipto\nEgipcio/a (persona)", "Su idioma es el árabe: アラビアご"],
+          ["オーストラリア\nオーストラリアじん", "Oosutoraria\nOosutorariajin",
+            "Australia\nAustraliano/a (persona)", "Su idioma es el inglés: えいご"],
+          ["アメリカ\nアメリカじん", "Amerika\nAmerikajin",
+            "Estados Unidos\nEstadounidense (persona)", "Su idioma es el inglés: えいご"],
+          ["ブラジル\nブラジルじん", "Burajiru\nBurajirujin",
+            "Brasil\nBrasileño/a (persona)", "Su idioma es el portugués: ポルトガルご"],
+          ["アラビアご", "Arabiago", "Árabe (idioma)", "Excepción: no lleva el nombre de un país"],
+        ]
+      },
+    ]
+  },
+
+  {
+    id: "numeros", nombre: "Números", icono: "🔢", jp: "すうじ", ro: "Suuji",
+    subbloques: [
+      {
+        id: "basicos", nombre: "Números",
+        cartas: [
+          ["いち", "ichi", "Uno (1)"],
+          ["に", "ni", "Dos (2)"],
+          ["さん", "san", "Tres (3)"],
+          ["し / よん", "shi / yon", "Cuatro (4)"],
+          ["ご", "go", "Cinco (5)"],
+          ["ろく", "roku", "Seis (6)"],
+          ["しち / なな", "shichi / nana", "Siete (7)"],
+          ["はち", "hachi", "Ocho (8)"],
+          ["きゅう", "kyuu", "Nueve (9)"],
+          ["じゅう", "juu", "Diez (10)"],
+          ["ひゃく", "hyaku", "Cien (100)"],
+          ["せん", "sen", "Mil (1000)"],
+        ]
+      },
+      {
+        id: "irregulares", nombre: "Números irregulares",
+        cartas: [
+          ["さんびゃく", "sanbyaku", "Trescientos (300)", "Cambia: byaku, no hyaku"],
+          ["ろっぴゃく", "roppyaku", "Seiscientos (600)", "Cambia: ppyaku, no hyaku"],
+          ["はっぴゃく", "happyaku", "Ochocientos (800)", "Cambia: ppyaku, no hyaku"],
+          ["さんぜん", "sanzen", "Tres mil (3000)", "Cambia: zen, no sen"],
+          ["はっせん", "hassen", "Ocho mil (8000)", "Con doble s"],
+          ["ひとり", "hitori", "Una persona (1)", "Excepción: no es いちにん"],
+          ["ふたり", "futari", "Dos personas (2)", "Excepción: no es ににん"],
+          ["よにん", "yonin", "Cuatro personas (4)", "No es よんにん ni しにん"],
+          ["いっさい", "issai", "Edad acabada en 1", "No es いちさい · Ej.: じゅういっさい (Juuissai, 11 años)"],
+          ["はっさい", "hassai", "Edad acabada en 8", "No es はちさい · Ej.: にじゅうはっさい (Nijuuhassai, 28 años)"],
+          ["じゅっさい", "jussai", "Edad en decenas exactas (10, 30, 40…)", "No es じゅうさい · Ej.: さんじゅっさい (Sanjussai, 30 años)"],
+          ["はたち", "hatachi", "Veinte años (20)", "Excepción: no es にじゅっさい"],
+        ]
+      },
+      {
+        id: "contadores", nombre: "Contadores",
+        cartas: [
+          ["〜さい", "~ sai", "Contador de edad (años)", "Número + さい · Ej.: ごさい (Gosai, 5 años) · ¿Cuántos años? なんさい (Nansai)"],
+          ["〜にん", "~ nin", "Contador de personas", "Número + にん · Ej.: さんにん (Sannin, 3 personas) · ¿Cuántas personas? なんにん (Nannin)"],
+        ]
+      },
+    ]
+  },
+  // ← aquí puedes añadir más bloques, o más subbloques dentro de uno existente
+];
+
+/* ==========================================================================
+   LÓGICA (no hace falta tocar nada de aquí hacia abajo)
+   ========================================================================== */
+const $ = s => document.querySelector(s);
+
+/* ---------- Modo claro / oscuro ---------- */
+function aplicarTema(t) {
+  document.documentElement.dataset.theme = t;
+  $("#temaBtn").textContent = t === "dark" ? "☀️" : "🌙";
+  localStorage.setItem("jp-tema", t);
+}
+aplicarTema(localStorage.getItem("jp-tema") ||
+  (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+$("#temaBtn").onclick = () =>
+  aplicarTema(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+
+/* Duración del giro de la tarjeta (debe coincidir con el CSS: .card transition .5s) */
+const GIRO_MS = 520;
+
+/* ---------- Datos aplanados ---------- */
+/* Primera letra en mayúscula (cada línea), tanto en romaji como en español */
+const cap = t => t == null ? t : String(t).split("\n")
+  .map(l => l.replace(/^([^\p{L}\p{N}]*)(\p{L})/u, (m, a, b) => a + b.toLocaleUpperCase("es"))).join("\n");
+
+/* Título de un tema con su nombre en japonés: «Mi familia · Watashi no kazoku» */
+const etq   = x => x.ro ? `${x.nombre} · ${cap(x.ro)}` : x.nombre;
+const etqJp = x => x.ro ? `${x.nombre} · ${x.jp} · ${cap(x.ro)}` : x.nombre;
+
+const todas = BLOQUES.flatMap(b => b.subbloques.flatMap(s => s.cartas.map(([jp, lectura, es, nota]) => ({
+  id: b.id + "|" + s.id + "|" + jp,
+  bloque: b.id, sub: s.id, subNombre: etq(s), bloqueNombre: b.nombre,
+  jp, lectura: cap(lectura), es: cap(es), nota: cap(nota)
+}))));
+
+/* ---------- Recursos extra (se ven dentro de la app) ---------- */
+const RECURSOS = [
+  { nombre: "Kahoot Hiragana 1", url: "https://create.kahoot.it/share/hiragana-1-japones/8e845123-87b8-4ba7-9f6e-1152d19b2946" },
+  { nombre: "Kahoot Hiragana 2", url: "https://create.kahoot.it/share/hiragana-2-japones/8d588090-9b20-4dd2-8fbb-331493745fa7" },
+  { nombre: "Kahoot Hiragana 3", url: "https://create.kahoot.it/share/japones-hiragana-3/8de61ce3-0ab4-44d7-bbd1-c35319097b4f" },
+  { nombre: "Kahoot Hiragana 4", url: "https://create.kahoot.it/share/japones-hiragana-4/6d0f5d33-94b0-4011-953f-0d3a3e1226b7" },
+  { nombre: "Repaso Diptongos", url: "https://wordwall.net/es/resource/61604066", embed: "https://wordwall.net/es/embed/61604066" },
+  { nombre: "Marugoto Hiragana", url: "https://a1.marugotoweb.jp/es/hiragana_drill.php" },
+  { nombre: "Marugoto Starter Wordbook", url: "marugoto-starter-wordbook.pdf" },
+  // ← añade más recursos aquí: { nombre: "…", url: "…" }
+];
+
+/* Selección: un solo bloque a la vez + los subbloques marcados dentro de él */
+const cfg = { bloque: BLOQUES[0].id, abierto: false, subs: {} };
+BLOQUES.forEach(b => cfg.subs[b.id] = new Set(b.subbloques.map(s => s.id)));
+
+const bloqueActual = () => BLOQUES.find(b => b.id === cfg.bloque);
+const seleccion = () => todas.filter(c => c.bloque === cfg.bloque && cfg.subs[cfg.bloque].has(c.sub));
+
+let modo = "flash";           // learn | flash | study | end
+let deck = [], idx = 0, girada = false, animando = false, ok = [], fail = [];
+
+const esc = s => { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; };
+
+/* Tarjetas con varias líneas: se separan con "\n" (p. ej. país / idioma / persona) */
+const lineas = s => String(s ?? "").split("\n");
+const plano = s => String(s ?? "").replace(/\n/g, " / ");
+const esMulti = c => c.jp.includes("\n");
+
+/* Tamaño de letra según la longitud, para que las frases largas quepan en la tarjeta */
+function tamJP(c) {
+  const n = Math.max(c.jp.length, (c.lectura || "").length);
+  return n <= 14 ? "2.1rem" : n <= 24 ? "1.8rem" : n <= 40 ? "1.45rem" : n <= 60 ? "1.2rem" : "1.05rem";
+}
+function tamES(c) {
+  const n = c.es.length;
+  return n <= 30 ? "1.9rem" : n <= 55 ? "1.5rem" : "1.25rem";
+}
+const barajar = a => { for (let i = a.length - 1; i > 0; i--) {
+  const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/* ---------- Menú lateral (en móvil: ⋮ abre y cierra) ---------- */
+const menuAbierto = () => $("#side").classList.contains("open");
+const abrirMenu = () => { $("#side").classList.add("open"); $("#overlay").classList.add("show"); };
+const cerrarMenu = () => { $("#side").classList.remove("open"); $("#overlay").classList.remove("show"); };
+$("#abrir").onclick = () => menuAbierto() ? cerrarMenu() : abrirMenu();
+$("#cerrar").onclick = cerrarMenu;
+$("#listo").onclick = cerrarMenu;
+$("#overlay").onclick = cerrarMenu;
+
+function pintarSidebar() {
+  const lb = $("#listaBloques");
+  lb.innerHTML = "";
+  BLOQUES.forEach(b => {
+    const n = todas.filter(c => c.bloque === b.id).length;
+    const btn = document.createElement("button");
+    const activo = b.id === cfg.bloque, desplegable = b.subbloques.length > 1;
+    btn.className = "mode" + (activo ? " on" : "");
+    if (desplegable) btn.setAttribute("aria-expanded", String(activo && cfg.abierto));
+    btn.innerHTML = `<span>${b.icono || ""} ${esc(b.nombre)}${b.ro ? `<em class="sro"> · ${esc(b.ro)}</em>` : ""}</span><small>${n}${desplegable ? (activo && cfg.abierto ? " ▾" : " ▸") : ""}</small>`;
+    btn.onclick = () => {
+      // Mismo bloque: abre/cierra sus apartados. Otro bloque: lo elige y lo abre.
+      if (b.id === cfg.bloque) cfg.abierto = !cfg.abierto;
+      else { cfg.bloque = b.id; cfg.abierto = true; }
+      refrescar();
+    };
+    lb.appendChild(btn);
+
+    // Árbol: del bloque activo (y abierto) salen sus apartados
+    if (activo && cfg.abierto && desplegable) {
+      const tree = document.createElement("div");
+      tree.className = "tree";
+      tree.innerHTML =
+        `<div class="tree-tools">Elegir: <button class="mini" data-a="all">todos</button>` +
+        `<button class="mini" data-a="none">ninguno</button></div><div class="stem"></div>`;
+      tree.querySelector('[data-a="all"]').onclick = () => {
+        b.subbloques.forEach(s => cfg.subs[b.id].add(s.id)); refrescar(); };
+      tree.querySelector('[data-a="none"]').onclick = () => { cfg.subs[b.id].clear(); refrescar(); };
+
+      b.subbloques.forEach(s => {
+        const br = document.createElement("div");
+        br.className = "branch";
+        br.innerHTML = `<i class="conn"></i>`;
+        const chip = document.createElement("button");
+        chip.className = "chip" + (cfg.subs[b.id].has(s.id) ? " on" : "");
+        chip.innerHTML = `<span>${esc(s.nombre)}${s.ro ? `<em class="sro">${esc(cap(s.ro))}</em>` : ""}</span><small>${s.cartas.length}</small>`;
+        chip.onclick = () => {
+          const set = cfg.subs[b.id];
+          if (set.size === b.subbloques.length) {
+            // Todo estaba marcado: el primer clic deja SOLO este apartado
+            set.clear(); set.add(s.id);
+          } else if (set.has(s.id)) {
+            set.delete(s.id);
+            if (set.size === 0) b.subbloques.forEach(x => set.add(x.id));  // sin ninguno → vuelve a todos
+          } else {
+            set.add(s.id);                                                   // añade a lo ya elegido
+          }
+          refrescar();
+        };
+        br.appendChild(chip);
+        tree.appendChild(br);
+      });
+      lb.appendChild(tree);
+    }
+  });
+
+  $("#mLearn").classList.toggle("on", modo === "learn");
+  $("#mRes").classList.toggle("on", modo === "res");
+  $("#mFlash").classList.toggle("on", !["learn", "res", "doc"].includes(modo));
+  $("#mPrint").classList.toggle("on", modo === "doc");
+  $("#sideBody").classList.toggle("hidden", modo === "res" || modo === "doc");
+  $("#dirBtn").classList.toggle("hidden", ["learn", "res", "doc"].includes(modo));
+}
+
+/* ---------- Vistas ---------- */
+function render() {
+  const vistas = { learn: "vLearn", flash: "vFlash", study: "vStudy", end: "vEnd", res: "vRes", doc: "vDoc" };
+  Object.entries(vistas).forEach(([m, id]) => $("#" + id).classList.toggle("hidden", m !== modo));
+  if (modo !== "res") cerrarRecurso();
+  if (modo === "doc") $("#docPrev").innerHTML = htmlRecursos();
+  document.querySelector(".main").classList.toggle("ancho", modo === "doc" || (modo === "res" && !$("#resVisor").classList.contains("hidden")));
+  refrescar();
+}
+
+function refrescar() {
+  pintarSidebar();
+  $("#titulo").textContent = modo === "learn" ? "Aprender · " + bloqueActual().nombre
+    : modo === "end" ? "Resultado" : modo === "res" ? "Recursos extra" : modo === "doc" ? "Material para imprimir" : "Flashcards · " + bloqueActual().nombre;
+  if (modo === "learn") pintarLearn();
+  if (modo === "flash") pintarFlashHome();
+}
+
+/* ---------- Modo Aprender ---------- */
+function pintarLearn() {
+  const b = bloqueActual();
+  const sel = seleccion();
+  $("#learnCount").textContent = sel.length + (sel.length === 1 ? " tarjeta" : " tarjetas");
+  $("#irRepasar").disabled = sel.length === 0;
+  const cont = $("#learnList");
+  cont.classList.toggle("h-es", ocultarV === "es");
+  cont.classList.toggle("h-jp", ocultarV === "jp");
+  cont.innerHTML = "";
+  if (!sel.length) { cont.innerHTML = `<p class="sub">No hay nada seleccionado. Abre el menú ⋮ y elige algún apartado.</p>`; return; }
+
+  b.subbloques.forEach(s => {
+    const cartas = sel.filter(c => c.sub === s.id);
+    if (!cartas.length) return;
+    if (b.subbloques.length > 1) {
+      const h = document.createElement("div");
+      h.className = "theme-title";
+      h.innerHTML = `<span>${esc(etqJp(s))}</span><span>${cartas.length}</span>`;
+      cont.appendChild(h);
+    }
+    if (s.nota) {
+      const n = document.createElement("p");
+      n.className = "snota";
+      n.textContent = s.nota;
+      cont.appendChild(n);
+    }
+    cartas.forEach(c => {
+      const el = document.createElement("div");
+      el.className = "item";
+      let jpHtml;
+      if (esMulti(c)) {
+        const jp = lineas(c.jp), ro = lineas(c.lectura);
+        jpHtml = `<div class="rows">` + jp.map((t, i) =>
+          `<div class="row"><span class="jp jpfont">${esc(t)}</span><span class="ro">${esc(ro[i] || "")}</span></div>`
+        ).join("") + `</div>`;
+      } else {
+        jpHtml = `<div class="jp jpfont">${esc(c.jp)}</div>` +
+                 `<div class="ro">${esc(c.lectura || "⚠ falta romaji")}</div>`;
+      }
+      el.innerHTML =
+        jpHtml +
+        `<div class="es-txt">${esc(c.es)}</div>` +
+        (c.nota ? `<div class="nt">${esc(c.nota)}</div>` : "");
+      el.onclick = () => el.classList.toggle("visto");
+      cont.appendChild(el);
+    });
+  });
+}
+let ocultarV = "none";
+document.querySelectorAll("#ocultarSeg button").forEach(btn => btn.onclick = () => {
+  ocultarV = btn.dataset.v;
+  document.querySelectorAll("#ocultarSeg button").forEach(x => x.classList.toggle("on", x === btn));
+  pintarLearn();
+});
+
+/* ---------- Recursos extra ---------- */
+RECURSOS.forEach(r => {
+  const b = document.createElement("button");
+  b.className = "recurso";
+  b.innerHTML = `<span>${esc(r.nombre)}</span>`;
+  b.onclick = () => abrirRecurso(r);
+  const fila = document.createElement("div");
+  fila.className = "recurso-fila";
+  const a = document.createElement("a");
+  a.className = "abrir-nueva";
+  a.href = r.url; a.target = "_blank"; a.rel = "noopener";
+  a.setAttribute("aria-label", "Abrir " + r.nombre + " en una pestaña nueva");
+  a.textContent = "Abrir en pestaña nueva ↗";
+  fila.append(b, a);
+  $("#resBtns").appendChild(fila);
+});
+function abrirRecurso(r) {
+  $("#resTitulo").textContent = r.nombre;
+  $("#resAbrir").href = r.url;
+  $("#resFrame").src = r.embed || r.url;
+  $("#resLista").classList.add("hidden");
+  $("#resVisor").classList.remove("hidden");
+  document.querySelector(".main").classList.add("ancho");
+  scrollTo(0, 0);
+}
+function cerrarRecurso() {
+  $("#resFrame").src = "about:blank";
+  $("#resVisor").classList.add("hidden");
+  $("#resLista").classList.remove("hidden");
+  document.querySelector(".main").classList.remove("ancho");
+}
+$("#resSalir").onclick = cerrarRecurso;
+
+/* ---------- Imprimir recursos: genera tablas con TODO el contenido y abre la impresión (Guardar como PDF) ---------- */
+function htmlRecursos() {
+  const celdas = t => lineas(t).map(esc).join("<br>");
+  const hoy = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
+  let h = `<h1>Japonés · material de estudio</h1><p class="pmeta">${esc(hoy)}</p>`;
+  BLOQUES.forEach((b, i) => {
+    h += `<section class="${i ? "nueva" : ""}"><h2>${esc(b.ro ? etqJp(b) : b.nombre)}</h2>`;
+    b.subbloques.forEach(s => {
+      const cartas = todas.filter(c => c.bloque === b.id && c.sub === s.id);
+      h += `<table class="${cartas.length <= 12 ? "corta" : ""}"><caption>${esc(etqJp(s))} (${cartas.length})</caption>` +
+           `<thead><tr><th>Japonés</th><th>Romaji</th><th>Español</th></tr></thead><tbody>` +
+           cartas.map(c => `<tr><td class="j">${celdas(c.jp)}</td><td class="r">${celdas(c.lectura)}</td>` +
+             `<td class="e">${celdas(c.es)}${c.nota ? `<span class="nt">${esc(c.nota)}</span>` : ""}</td></tr>`).join("") +
+           `</tbody></table>` + (s.nota ? `<p class="snota">${esc(s.nota)}</p>` : "");
+    });
+    h += `</section>`;
+  });
+  return h;
+}
+function imprimir() {
+  $("#printArea").innerHTML = htmlRecursos();
+  setTimeout(() => print(), 50);
+}
+addEventListener("afterprint", () => { $("#printArea").innerHTML = ""; });
+
+/* ---------- Inicio de flashcards ---------- */
+function pintarFlashHome() {
+  const sel = seleccion();
+  $("#flashBloque").textContent = "Bloque: " + bloqueActual().nombre;
+  $("#flashCount").textContent = sel.length;
+  $("#empezar").disabled = sel.length === 0;
+}
+
+/* ---------- Dirección de las flashcards: un clic la da la vuelta ---------- */
+let dirV = "es-jp";
+const DIR_TXT = { "es-jp": "Español → Japonés", "jp-es": "Japonés → Español" };
+$("#dirBtn").onclick = () => {
+  const b = $("#dirBtn");
+  b.classList.remove("giro"); void b.offsetWidth; b.classList.add("giro");   // media vuelta
+  dirV = dirV === "es-jp" ? "jp-es" : "es-jp";
+  setTimeout(() => { $("#dirTxt").textContent = DIR_TXT[dirV]; }, 150);      // el texto cambia a mitad del giro
+};
+
+/* ---------- Construcción del mazo (siempre aleatorio) ---------- */
+const construirMazo = lista => barajar([...lista]);
+
+/* ---------- Sesión ---------- */
+function empezar(lista) {
+  deck = construirMazo(lista).map(c => ({ ...c, dir: dirV }));
+  idx = 0; ok = []; fail = []; animando = false;
+  modo = "study"; render(); pintarCarta();
+}
+
+function pintarCarta() {
+  const c = deck[idx];
+  girada = false; $("#card").classList.remove("flipped");
+  $("#posicion").textContent = `${idx + 1} / ${deck.length}`;
+  $("#barra").style.width = (idx / deck.length * 100) + "%";
+
+  const tag = `<span class="tag">${esc(c.subNombre)}</span>`;
+  const nt  = c.nota ? `<div class="note">${esc(c.nota)}</div>` : "";
+  let ladoJP;
+  if (esMulti(c)) {
+    const jp = lineas(c.jp), ro = lineas(c.lectura);
+    ladoJP = `<div class="rows">` + jp.map((t, i) =>
+      `<div class="row"><span class="big sm">${esc(t)}</span><span class="read">${esc(ro[i] || "")}</span></div>`
+    ).join("") + `</div>`;
+  } else {
+    const f = tamJP(c);
+    ladoJP = `<div class="big" style="font-size:calc(${f}*var(--k,1))">${esc(c.jp)}</div>` +
+             `<div class="read" style="font-size:calc(${f}*var(--k,1))">${esc(c.lectura || "⚠ falta romaji")}</div>`;
+  }
+  const ladoES = esMulti(c)
+    ? `<div class="big es multi">${esc(c.es)}</div>`
+    : `<div class="big es" style="font-size:calc(${tamES(c)}*var(--k,1))">${esc(c.es)}</div>`;
+
+  const cara = cuerpo => tag + `<div class="fc">${cuerpo}</div>`;
+  if (c.dir === "jp-es") {
+    $("#front").innerHTML = cara(ladoJP);
+    $("#back").innerHTML  = cara(ladoES + nt);
+  } else {
+    $("#front").innerHTML = cara(ladoES);
+    $("#back").innerHTML  = cara(ladoJP + nt);
+  }
+  ajustarCarta();
+  actualizarBotones();
+}
+
+/* Reduce el texto de cada cara hasta que quepa entera (según el tamaño de pantalla) */
+function ajustarCarta() {
+  ["#front", "#back"].forEach(sel => {
+    const face = $(sel), fc = face.querySelector(".fc");
+    if (!fc) return;
+    face.style.setProperty("--k", 1);
+    const cs = getComputedStyle(face);
+    const hmax = face.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const wmax = face.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    let k = 1;
+    while ((fc.offsetHeight > hmax || fc.scrollWidth > wmax + 1) && k > 0.4) {
+      k = Math.round((k - 0.05) * 100) / 100;
+      face.style.setProperty("--k", k);
+    }
+  });
+}
+addEventListener("resize", () => { if (modo === "study") ajustarCarta(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (modo === "study") ajustarCarta(); });
+
+const TOUCH = matchMedia("(pointer: coarse)").matches;   // true en móvil/tablet
+if (TOUCH) $("#hint").textContent = "Toca para girar · Desliza → la sabía · ← fallé";
+
+function actualizarBotones() {
+  // En móvil no se puede pasar sin girar la tarjeta
+  const bloquear = TOUCH && !girada;
+  $("#btnOk").disabled = bloquear;
+  $("#btnFail").disabled = bloquear;
+}
+
+function avisarGirar() {
+  const sc = $("#scene"), h = $("#hint");
+  sc.classList.remove("shake"); void sc.offsetWidth; sc.classList.add("shake");
+  h.classList.add("warn");
+  setTimeout(() => { sc.classList.remove("shake"); h.classList.remove("warn"); }, 600);
+}
+
+const girar = () => {
+  if (animando) return;
+  girada = !girada;
+  $("#card").classList.toggle("flipped", girada);
+  actualizarBotones();
+};
+
+function responder(acierto, instantaneo = false) {
+  if (animando || modo !== "study") return;
+  if (TOUCH && !girada) { avisarGirar(); return; }
+  const c = deck[idx];
+  (acierto ? ok : fail).push(c);
+  idx++;
+
+  if (idx >= deck.length) return terminar();
+
+  if (instantaneo) {
+    // la tarjeta ya salió volando: cambiamos todo sin animar el giro
+    const card = $("#card");
+    card.style.transition = "none";
+    pintarCarta();
+    void card.offsetWidth;
+    card.style.transition = "";
+  } else if (girada) {
+    // 1) giramos la tarjeta de vuelta con el texto antiguo todavía puesto
+    animando = true;
+    girada = false;
+    $("#card").classList.remove("flipped");
+    actualizarBotones();
+    // 2) cuando termina el giro, cambiamos el texto a la nueva tarjeta
+    setTimeout(() => {
+      animando = false;
+      if (modo === "study") pintarCarta();
+    }, GIRO_MS);
+  } else {
+    pintarCarta();
+  }
+}
+
+function terminar() {
+  const unicas = lista => [...new Map(lista.map(c => [c.id, c])).values()];
+  const falladas = unicas(fail), acertadas = unicas(ok);
+  const total = ok.length + fail.length;
+  const fila = c => `<li>${esc(plano(c.jp))} (${esc(plano(c.lectura))}) — ${esc(plano(c.es))}</li>`;
+  $("#sOk").textContent = ok.length;
+  $("#sFail").textContent = fail.length;
+  $("#sPct").textContent = (total ? Math.round(ok.length / total * 100) : 0) + "%";
+  $("#failsBox").classList.toggle("hidden", falladas.length === 0);
+  $("#okBox").classList.toggle("hidden", acertadas.length === 0);
+  $("#repetirFallos").classList.toggle("hidden", falladas.length === 0);
+  $("#failsList").innerHTML = falladas.map(fila).join("");
+  $("#okList").innerHTML = acertadas.map(fila).join("");
+  modo = "end"; render();
+}
+
+/* ---------- Eventos ---------- */
+$("#mLearn").onclick = () => { modo = "learn"; cerrarMenu(); render(); };
+$("#mFlash").onclick = () => { modo = "flash"; cerrarMenu(); render(); };
+$("#mRes").onclick = () => { modo = "res"; cerrarMenu(); render(); };
+$("#mPrint").onclick = () => { modo = "doc"; cerrarMenu(); render(); };
+$("#docPrint").onclick = imprimir;
+$("#docSalir").onclick = () => { modo = "flash"; render(); };
+$("#irRepasar").onclick = () => { modo = "flash"; render(); };
+$("#empezar").onclick = () => { cerrarMenu(); empezar(seleccion()); };
+
+/* ---------- Gestos: derecha = la sabía, izquierda = fallé ---------- */
+const scene = $("#scene");
+let sx = 0, sy = 0, dx = 0, arrastrando = false, movido = false, ignorarClick = false;
+const UMBRAL = 80;
+
+scene.onclick = () => { if (ignorarClick) return; girar(); };
+
+scene.addEventListener("touchstart", e => {
+  if (animando || modo !== "study") return;
+  const t = e.touches[0];
+  sx = t.clientX; sy = t.clientY; dx = 0;
+  arrastrando = true; movido = false;
+  scene.style.transition = "none";
+}, { passive: true });
+
+scene.addEventListener("touchmove", e => {
+  if (!arrastrando) return;
+  const t = e.touches[0];
+  dx = t.clientX - sx;
+  const dy = t.clientY - sy;
+  if (!movido && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 10) { arrastrando = false; return; }
+  if (Math.abs(dx) > 10) movido = true;
+  const mover = girada ? dx : dx * 0.25;      // si no está girada, resiste
+  scene.style.transform = `translateX(${mover}px) rotate(${mover / 25}deg)`;
+  scene.dataset.dir = girada && Math.abs(dx) > UMBRAL ? (dx > 0 ? "ok" : "fail") : "";
+}, { passive: true });
+
+scene.addEventListener("touchend", () => {
+  if (!arrastrando) return;
+  arrastrando = false;
+  scene.style.transition = "";
+  scene.dataset.dir = "";
+  if (!movido) return;                          // fue un toque normal: lo gestiona el click
+  ignorarClick = true; setTimeout(() => ignorarClick = false, 350);
+
+  if (!girada) { scene.style.transform = ""; avisarGirar(); return; }
+  if (Math.abs(dx) < UMBRAL) { scene.style.transform = ""; return; }
+
+  // Soltó pasado el umbral: la tarjeta sale volando y pasamos a la siguiente
+  const acierto = dx > 0;
+  animando = true;
+  scene.style.transition = "transform .22s, opacity .22s";
+  scene.style.transform = `translateX(${acierto ? 120 : -120}%) rotate(${acierto ? 18 : -18}deg)`;
+  scene.style.opacity = "0";
+  setTimeout(() => {
+    animando = false;
+    scene.style.transition = "none";
+    scene.style.transform = "";
+    responder(acierto, true);
+    void scene.offsetWidth;
+    scene.style.transition = "opacity .2s";
+    scene.style.opacity = "1";
+    setTimeout(() => scene.style.transition = "", 250);
+  }, 220);
+});
+
+$("#btnOk").onclick = () => responder(true);
+$("#btnFail").onclick = () => responder(false);
+$("#salir").onclick = () => { animando = false; modo = "flash"; render(); };
+$("#volver").onclick = () => { modo = "flash"; render(); };
+$("#repetirFallos").onclick = () => empezar([...new Map(fail.map(c => [c.id, c])).values()]);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && modo === "doc") { modo = "flash"; return render(); }
+  if (e.key === "Escape" && modo === "res" && !$("#resVisor").classList.contains("hidden")) return cerrarRecurso();
+  if (modo !== "study") return;
+  if (e.code === "Space") { e.preventDefault(); girar(); }
+  if (e.key === "1" || e.key === "ArrowLeft") responder(false);
+  if (e.key === "2" || e.key === "ArrowRight") responder(true);
+});
+
+render();
+</script>
+</body>
+</html>

@@ -36,6 +36,16 @@
     border-radius:12px;width:44px;height:44px;font-size:1.2rem;cursor:pointer;box-shadow:var(--shadow)}
   .topbar h1{font-size:1rem;margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   .spacer{flex:1}
+  /* Cuenta (inicio de sesión opcional) */
+  .cuenta{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:12px;z-index:20;
+    width:min(300px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--border);
+    border-radius:16px;padding:16px;box-shadow:var(--shadow)}
+  .cuenta p{margin:0 0 12px;font-size:.92rem;color:var(--muted);line-height:1.4}
+  .cuenta .quien{color:var(--text);font-weight:700;margin-bottom:2px}
+  .cuenta .mail{font-size:.82rem;color:var(--muted);margin-bottom:12px;overflow-wrap:anywhere}
+  .cuenta .err{color:var(--fail)}
+  .cuenta .btn{width:100%}
+  #cuentaBtn.on{background:var(--grad);border-color:transparent;color:#fff;font-weight:700;font-size:1.05rem}
   /* Selector de ocultar (modo aprender) */
   .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 14px}
   .seg button{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:12px;
@@ -279,8 +289,10 @@
   <button class="iconbtn burger" id="abrir" aria-label="Abrir o cerrar opciones">⋮</button>
   <h1 id="titulo">Flashcards</h1>
   <span class="spacer"></span>
+  <button class="iconbtn hidden" id="cuentaBtn" aria-label="Cuenta" title="Cuenta" aria-haspopup="true">👤</button>
   <button class="iconbtn" id="temaBtn" aria-label="Cambiar modo claro/oscuro" title="Modo claro / oscuro">🌙</button>
 </header>
+<div class="cuenta hidden" id="cuentaPanel" role="dialog" aria-label="Cuenta"></div>
 
 <main class="main">
 
@@ -1239,6 +1251,107 @@ document.addEventListener("keydown", e => {
   if (e.key === "1" || e.key === "ArrowLeft") responder(false);
   if (e.key === "2" || e.key === "ArrowRight") responder(true);
 });
+
+/* ---------- Cuenta (opcional): entrar con Google y guardar las preferencias en Firebase ----------
+   Sin iniciar sesión la web funciona igual. Para activarla, pega abajo los datos de tu proyecto
+   (Firebase > Configuración del proyecto > Tus apps > Configuración). Mientras estén vacíos,
+   el botón de cuenta no aparece. Solo se guardan preferencias (modo, dirección, bloque, ocultar). */
+const FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  appId: ""
+};
+const FB = { user: null, cargado: false, ultimo: "", error: "" };
+const cuentaBtn = $("#cuentaBtn"), cuentaPanel = $("#cuentaPanel");
+
+const getPrefs = () => ({ tema: document.documentElement.dataset.theme, dir: dirV, bloque: cfg.bloque, ocultar: ocultarV });
+function aplicarPrefs(p) {
+  if (!p) return;
+  if (["dark", "light"].includes(p.tema)) aplicarTema(p.tema);
+  if (DIR_TXT[p.dir]) { dirV = p.dir; $("#dirTxt").textContent = DIR_TXT[dirV]; }
+  if (BLOQUES.some(b => b.id === p.bloque)) cfg.bloque = p.bloque;
+  if (["none", "es", "jp"].includes(p.ocultar)) {
+    ocultarV = p.ocultar;
+    document.querySelectorAll("#ocultarSeg button").forEach(x => x.classList.toggle("on", x.dataset.v === ocultarV));
+  }
+  if (modo === "flash" || modo === "learn") refrescar();
+}
+
+function pintarCuenta() {
+  const u = FB.user;
+  cuentaBtn.classList.toggle("on", !!u);
+  cuentaBtn.textContent = u ? ((u.displayName || u.email || "?").trim()[0] || "?").toUpperCase() : "👤";
+  const err = FB.error ? `<p class="err">${esc(FB.error)}</p>` : "";
+  cuentaPanel.innerHTML = u
+    ? `<div class="quien">${esc(u.displayName || "Sesión iniciada")}</div><div class="mail">${esc(u.email || "")}</div>` +
+      `<p>Tus preferencias se guardan solas y las verás en cualquier dispositivo.</p>${err}` +
+      `<button class="btn ghost" id="salirCuenta">Cerrar sesión</button>`
+    : `<p>Entra para guardar tus preferencias (modo claro/oscuro, dirección de las tarjetas y bloque elegido) y verlas en cualquier dispositivo.</p>${err}` +
+      `<button class="btn" id="entrarCuenta">Entrar con Google</button>`;
+  const e = $("#entrarCuenta"), s = $("#salirCuenta");
+  if (e) e.onclick = entrar;
+  if (s) s.onclick = async () => { cuentaPanel.classList.add("hidden"); await FB.A.signOut(FB.auth); };
+}
+
+async function entrar() {
+  FB.error = "";
+  const prov = new FB.A.GoogleAuthProvider();
+  prov.setCustomParameters({ prompt: "select_account" });
+  try { await FB.A.signInWithPopup(FB.auth, prov); }
+  catch (e) {
+    if (["auth/popup-blocked", "auth/operation-not-supported-in-this-environment", "auth/web-storage-unsupported"].includes(e.code)) {
+      try { await FB.A.signInWithRedirect(FB.auth, prov); return; } catch (e2) { e = e2; }
+    }
+    if (!["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(e.code)) {
+      FB.error = e.code === "auth/unauthorized-domain"
+        ? "Este dominio no está autorizado en Firebase (Authentication > Configuración > Dominios autorizados)."
+        : "No se pudo iniciar sesión. Inténtalo de nuevo.";
+    }
+    pintarCuenta();
+  }
+}
+
+async function guardarPrefs() {
+  if (!FB.user || !FB.cargado) return;
+  const p = getPrefs(), s = JSON.stringify(p);
+  if (s === FB.ultimo) return;
+  FB.ultimo = s;
+  try { await FB.F.setDoc(FB.F.doc(FB.db, "usuarios", FB.user.uid), { ...p, actualizado: FB.F.serverTimestamp() }); }
+  catch (e) { FB.ultimo = ""; FB.error = "No se pudieron guardar las preferencias."; pintarCuenta(); }
+}
+
+async function iniciarFirebase() {
+  const B = "https://www.gstatic.com/firebasejs/10.12.2/";
+  try {
+    const [app, auth, fs] = await Promise.all([import(B + "firebase-app.js"), import(B + "firebase-auth.js"), import(B + "firebase-firestore.js")]);
+    FB.A = auth; FB.F = fs;
+    FB.auth = auth.getAuth(app.initializeApp(FIREBASE_CONFIG));
+    FB.db = fs.getFirestore(FB.auth.app);
+  } catch (e) { return; }            // sin conexión: la web sigue sin cuenta
+  pintarCuenta();
+  FB.A.onAuthStateChanged(FB.auth, async u => {
+    FB.user = u; FB.cargado = false; FB.error = "";
+    pintarCuenta();
+    if (!u) return;
+    try {
+      const snap = await FB.F.getDoc(FB.F.doc(FB.db, "usuarios", u.uid));
+      if (snap.exists()) aplicarPrefs(snap.data());
+      FB.ultimo = snap.exists() ? JSON.stringify(getPrefs()) : "";
+      FB.cargado = true;
+      if (!snap.exists()) guardarPrefs();
+    } catch (e) { FB.error = "No se pudieron cargar tus preferencias."; pintarCuenta(); }
+  });
+  setInterval(guardarPrefs, 1500);
+  addEventListener("visibilitychange", () => { if (document.hidden) guardarPrefs(); });
+}
+
+if (FIREBASE_CONFIG.apiKey) {
+  cuentaBtn.classList.remove("hidden");
+  cuentaBtn.onclick = e => { e.stopPropagation(); cuentaPanel.classList.toggle("hidden"); };
+  document.addEventListener("click", e => { if (!cuentaPanel.contains(e.target)) cuentaPanel.classList.add("hidden"); });
+  iniciarFirebase();
+}
 
 render();
 </script>

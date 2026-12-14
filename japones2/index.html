@@ -3,15 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>にほんご Flashcards</title>
-<meta name="description" content="Tarjetas para aprender japonés">
+<title>にほんご</title>
+<meta name="description" content="Estudia japonés: aprende vocabulario y haz exámenes por niveles">
 <style>
   :root{
     color-scheme:dark;
     --bg:#13151b; --panel:#1c1f29; --panel2:#262a37; --text:#eef0f6; --muted:#9aa1b4;
     --accent:#e8566e; --accent2:#ff8a5c; --ok:#3fb27f; --fail:#e8566e; --border:#2f3445;
-    --es:#ffd0d8; --shadow:0 6px 24px rgba(0,0,0,.35); --side:290px;
+    --es:#ffd0d8; --shadow:0 6px 24px rgba(0,0,0,.35); --side:300px;
     --grad:linear-gradient(135deg,var(--accent),var(--accent2));
+    --cobre:#c8794a; --plata:#aab4c3; --oro:#f0b429;
   }
   :root[data-theme="light"]{
     color-scheme:light;
@@ -24,6 +25,7 @@
     font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;min-height:100dvh;-webkit-text-size-adjust:100%}
   .hidden{display:none!important}
   html{touch-action:manipulation}
+  button{font-family:inherit}
   .jpfont{font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP","Meiryo",system-ui,sans-serif}
 
   /* ---------- Barra superior ---------- */
@@ -34,25 +36,204 @@
     padding-right:max(12px,env(safe-area-inset-right))}
   .iconbtn{background:var(--panel);border:1px solid var(--border);color:var(--text);flex:none;
     border-radius:12px;width:44px;height:44px;font-size:1.2rem;cursor:pointer;box-shadow:var(--shadow)}
+  .iconbtn:disabled{opacity:.55;cursor:not-allowed}
   .topbar h1{font-size:1rem;margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-  .spacer{flex:1}
-  /* Cuenta (inicio de sesión opcional) */
-  .cuenta{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:12px;z-index:20;
-    width:min(300px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--border);
-    border-radius:16px;padding:16px;box-shadow:var(--shadow)}
-  .cuenta p{margin:0 0 12px;font-size:.92rem;color:var(--muted);line-height:1.4}
-  .cuenta .quien{color:var(--text);font-weight:700;margin-bottom:2px}
-  .cuenta .mail{font-size:.82rem;color:var(--muted);margin-bottom:12px;overflow-wrap:anywhere}
-  .cuenta .err{color:var(--fail)}
-  .cuenta .btn{width:100%}
-  #cuentaBtn.on{background:var(--grad);border-color:transparent;color:#fff;font-weight:700;font-size:1.05rem}
-  /* Selector de ocultar (modo aprender) */
+
+  /* ---------- Menú lateral ---------- */
+  .side{position:fixed;top:0;left:0;bottom:0;width:min(310px,88vw);z-index:30;
+    background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;
+    transform:translateX(-100%);transition:transform .25s;box-shadow:var(--shadow)}
+  .side.open{transform:none}
+  .side-head{flex:none;display:flex;justify-content:space-between;align-items:center;
+    padding:12px 8px 6px 16px;padding-top:max(12px,env(safe-area-inset-top))}
+  .brand{font-size:1.4rem;font-weight:800;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .close{background:none;border:none;color:var(--muted);font-size:1.6rem;cursor:pointer;width:44px;height:44px}
+  .side-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 14px max(24px,env(safe-area-inset-bottom))}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;display:none}
+  .overlay.show{display:block}
+  .side h2{font-size:.74rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:20px 0 8px}
+
+  .acct{background:var(--panel2);border:1px solid var(--border);border-radius:16px;padding:14px;margin:6px 0 14px;
+    display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+  .avatar{width:56px;height:56px;border-radius:50%;background:var(--grad);color:#fff;display:flex;align-items:center;
+    justify-content:center;font-size:1.5rem;font-weight:800;overflow:hidden;margin-bottom:6px}
+  .avatar img{width:100%;height:100%;object-fit:cover}
+  .acct .nom{font-weight:800;font-size:1.05rem;overflow-wrap:anywhere}
+  .acct .ap{display:flex;gap:6px;align-items:center;width:100%}
+  .acct .ap input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--border);color:var(--text);
+    border-radius:10px;padding:7px 10px;font-size:16px}
+  .acct .idl{color:var(--muted);font-size:.9rem}
+  .acct .err{color:var(--fail);font-size:.82rem}
+  .acct .nota{color:var(--muted);font-size:.85rem;margin:0 0 8px}
+  .acct .btn{padding:11px 14px;min-height:46px;font-size:.98rem}
+  .mini{background:none;border:none;color:var(--muted);cursor:pointer;font-size:.85rem;text-decoration:underline;padding:6px 0}
+
+  .nav{display:flex;flex-direction:column;gap:6px}
+  .navb{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--panel2);
+    border:1px solid var(--border);color:var(--text);border-radius:12px;padding:0 14px;min-height:48px;
+    font-size:.98rem;cursor:pointer}
+  .navb .ic{width:1.4em;text-align:center}
+  .navb .bd{margin-left:auto;background:var(--panel);border-radius:999px;padding:1px 9px;font-size:.78rem;color:var(--muted)}
+  .navb.on{background:var(--grad);border-color:transparent;color:#fff;font-weight:700}
+  .navb.on .bd{background:rgba(255,255,255,.25);color:#fff}
+  .navb:disabled{opacity:.4;cursor:not-allowed}
+  .ajrow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--panel2);
+    border:1px solid var(--border);border-radius:12px;padding:0 14px;min-height:48px;width:100%;color:var(--text);
+    font-size:.95rem;cursor:pointer;text-align:left}
+  .ajrow+.ajrow,.ajrow+.colores,.colores+.ajrow{margin-top:6px}
+  .ajrow .v{color:var(--muted);font-size:.9rem}
+  .colores{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+  .colores .t{font-size:.95rem;margin-bottom:10px}
+  .sw{display:flex;flex-wrap:wrap;gap:10px}
+  .swatch{width:34px;height:34px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0;
+    box-shadow:0 0 0 1px var(--border)}
+  .swatch.on{border-color:var(--text)}
+
+  /* ---------- Contenido ---------- */
+  .main{padding:18px 16px calc(40px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+  .main.ancho{max-width:1100px}
+  .sub{color:var(--muted);font-size:.95rem;margin:0 0 14px}
+  .hint{text-align:center;color:var(--muted);font-size:.8rem;margin-top:14px}
+  .hint a{color:var(--accent);font-weight:700}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:22px;box-shadow:var(--shadow)}
+  .center{text-align:center}
+  .btn{background:var(--grad);color:#fff;border:none;border-radius:14px;padding:15px 20px;min-height:52px;
+    font-size:1.05rem;cursor:pointer;width:100%;font-weight:700;box-shadow:var(--shadow);transition:transform .1s}
+  .btn:active{transform:scale(.98)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost{background:var(--panel2);border:1px solid var(--border);color:var(--text);font-weight:500;box-shadow:none}
+  .actions{display:flex;gap:10px;margin-top:18px}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--muted);margin-bottom:10px}
+  .salir{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;border-radius:12px;
+    border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:1.05rem;
+    font-weight:600;cursor:pointer;box-shadow:var(--shadow)}
+  .salir.imprimir{background:var(--grad);color:#fff;border-color:transparent}
+  .top #resTitulo{font-weight:700;font-size:1.05rem}
+  .bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden}
+  .bar>div{height:100%;background:var(--grad);width:0;transition:width .3s;border-radius:99px}
+
+  /* Aprender / Examen: bloques → temas → palabras */
   .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 14px}
   .seg button{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:12px;
-    min-height:46px;padding:6px 6px;font-size:.88rem;line-height:1.2;cursor:pointer}
+    min-height:46px;padding:6px;font-size:.88rem;line-height:1.2;cursor:pointer}
   .seg button.on{background:var(--grad);border-color:transparent;color:#fff;font-weight:700}
+  .blq{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:var(--panel);
+    border:1px solid var(--border);border-radius:16px;padding:0 16px;min-height:60px;margin-top:10px;
+    color:var(--text);font-size:1.05rem;font-weight:700;cursor:pointer;box-shadow:var(--shadow)}
+  .blq.on{border-color:var(--accent)}
+  .blq .fl{margin-left:auto;color:var(--muted);font-weight:400;font-size:.85rem;display:flex;gap:8px;align-items:center}
+  .temas{margin:8px 0 6px 12px;padding-left:12px;border-left:2px solid var(--border)}
+  .tema{width:100%;display:flex;align-items:center;gap:10px;text-align:left;background:var(--panel2);
+    border:1px solid var(--border);border-radius:14px;padding:8px 14px;min-height:54px;margin-top:8px;
+    color:var(--text);font-size:.98rem;cursor:pointer}
+  .tema.on{border-color:var(--accent)}
+  .tema .tn{flex:1;min-width:0}
+  .sro{display:block;font-style:normal;font-size:.74rem;font-weight:400;opacity:.8;line-height:1.2}
+  .tema .cnt{color:var(--muted);font-size:.82rem;white-space:nowrap}
+  .meds{display:flex;gap:3px}
+  .med{width:14px;height:14px;border-radius:50%;background:var(--panel);border:2px solid var(--border)}
+  .med.cobre.on{background:var(--cobre);border-color:var(--cobre)}
+  .med.plata.on{background:var(--plata);border-color:var(--plata)}
+  .med.oro.on{background:var(--oro);border-color:var(--oro)}
+  .palabras{margin:8px 0 4px}
+  .snota{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);font-size:.95rem}
+  .item{background:var(--panel);border:1px solid var(--border);border-left:5px solid var(--accent);
+    border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;flex-direction:column;gap:2px;
+    box-shadow:var(--shadow);cursor:pointer}
+  .item .jp{font-size:1.5rem;line-height:1.3;transition:filter .15s}
+  .item .ro{font-size:1.5rem;opacity:.85;transition:filter .15s}
+  .item .es-txt{font-size:1.08rem;color:var(--es);margin-top:6px;font-weight:600;transition:filter .15s;white-space:pre-line}
+  .item .nt{font-size:.85rem;color:var(--muted);font-style:italic;margin-top:2px;transition:filter .15s}
+  .h-es .item:not(.visto) .es-txt,.h-es .item:not(.visto) .nt{filter:blur(8px);user-select:none}
+  .h-jp .item:not(.visto) .jp,.h-jp .item:not(.visto) .ro{filter:blur(9px);user-select:none}
+  .item .rows{display:flex;flex-direction:column;gap:2px}
+  .item .row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .item .rows .jp,.item .rows .ro{font-size:1.3rem}
+
+  /* Selector de niveles */
+  .niveles{margin:10px 0 4px}
+  .nvwrap{display:flex;align-items:stretch;gap:6px;touch-action:pan-y}
+  .nvar{flex:none;width:38px;background:none;border:none;color:var(--text);font-size:2rem;cursor:pointer}
+  .nvar:disabled{opacity:.2;cursor:default}
+  .nvcard{position:relative;flex:1;min-width:0;background:var(--panel);border:2px solid var(--nc,var(--border));
+    border-radius:18px;padding:18px 14px;text-align:center;overflow:hidden;box-shadow:var(--shadow)}
+  .nvcard .circ{width:54px;height:54px;border-radius:50%;margin:0 auto 8px;background:var(--nc);display:flex;
+    align-items:center;justify-content:center;font-size:1.5rem;color:#fff}
+  .nvcard .nn{font-weight:800;font-size:1.25rem}
+  .nvcard .md{color:var(--muted);font-size:.88rem;margin:2px 0 12px}
+  .nvcard .ll{font-size:.95rem;margin-bottom:6px}
+  .nvcard.bloq .circ,.nvcard.bloq .nn,.nvcard.bloq .md,.nvcard.bloq .ll,.nvcard.bloq .bar{opacity:.35;filter:grayscale(1)}
+  .nvcard .cad{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-size:3rem;gap:4px;background:color-mix(in srgb,var(--panel) 40%,transparent)}
+  .nvcard .cad small{font-size:.8rem;color:var(--muted);text-align:center;padding:0 16px}
+  .dots{display:flex;justify-content:center;gap:7px;margin:10px 0}
+  .dots i{width:8px;height:8px;border-radius:50%;background:var(--border)}
+  .dots i.on{background:var(--accent)}
+
+  /* Ranking */
+  .rk{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:6px 10px;border-radius:12px;border:1px solid transparent}
+  .rk .pos{width:26px;text-align:right;color:var(--muted);font-size:.85rem}
+  .rk .rid{width:64px;font-size:.9rem;color:var(--muted);white-space:nowrap}
+  .rk .rb{flex:1;height:18px;background:var(--panel2);border-radius:99px;overflow:hidden}
+  .rk .rb>div{height:100%;background:var(--border);border-radius:99px;min-width:4px}
+  .rk .pt{width:48px;text-align:right;font-weight:700;font-size:.9rem}
+  .rk.yo{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:var(--accent)}
+  .rk.yo .rb>div{background:var(--grad)} .rk.yo .rid{color:var(--accent);font-weight:700}
+  .rkpie{margin-top:14px;text-align:center;font-weight:700}
+
+  /* Juego */
+  .gmeta{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;color:var(--muted);font-size:.9rem}
+  .gbadge{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--text)}
+  .gbadge i{width:14px;height:14px;border-radius:50%;background:var(--nc)}
+  .pregunta{background:var(--panel);border:1px solid var(--border);border-radius:20px;padding:26px 16px;text-align:center;
+    margin:14px 0;box-shadow:var(--shadow)}
+  .pregunta .q{font-size:1.7rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere;white-space:pre-line}
+  .pregunta .q.jq{font-size:2rem}
+  .pregunta .qr{opacity:.8;font-size:1.3rem;margin-top:6px}
+  .pregunta .qn{color:var(--muted);font-size:.85rem;margin-top:8px;font-style:italic}
+  .opts{display:flex;flex-direction:column;gap:10px}
+  .opt{background:var(--panel2);border:2px solid var(--border);color:var(--text);border-radius:14px;padding:12px 14px;
+    min-height:58px;font-size:1.1rem;cursor:pointer;text-align:center;position:relative;white-space:pre-line}
+  .opt small{display:block;opacity:.75;font-size:.9rem}
+  .opt.bad{border-color:var(--fail);color:var(--muted);text-decoration:line-through;pointer-events:none}
+  .opt.bad::after{content:"✕";position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--fail);
+    text-decoration:none;font-weight:800;font-size:1.3rem}
+  .opt.good{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 20%,var(--panel2));pointer-events:none}
+  .slots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0 14px}
+  .sl{min-width:26px;height:38px;padding:0 3px;border-bottom:3px solid var(--muted);display:flex;align-items:center;
+    justify-content:center;font-size:1.4rem;font-weight:800;text-transform:uppercase}
+  .sl.gap{border:0;min-width:12px}
+  .sl.pista{color:var(--accent);border-color:var(--accent)}
+  .sl.ok{color:var(--ok);border-color:var(--ok)}
+  .escr{display:flex;gap:8px}
+  .escr input{flex:1;min-width:0;background:var(--panel);border:2px solid var(--border);color:var(--text);
+    border-radius:14px;padding:12px 14px;font-size:18px;text-transform:uppercase;letter-spacing:.06em}
+  .escr input:focus{outline:none;border-color:var(--accent)}
+  .escr .btn{width:auto;min-height:50px;padding:0 20px}
+  .pistab{margin-top:10px;width:100%;min-height:46px;background:var(--panel2);border:1px solid var(--border);
+    color:var(--text);border-radius:12px;font-size:.98rem;cursor:pointer}
+  .pistab:disabled{opacity:.4}
+  .errs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:center}
+  .err1{border:1px solid var(--fail);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:.95rem;
+    text-decoration:line-through;text-transform:uppercase}
+  .err1::before{content:"✕ ";color:var(--fail);text-decoration:none;display:inline-block}
+  .mic{width:100%;min-height:84px;border-radius:20px;border:none;background:var(--grad);color:#fff;font-size:1.2rem;
+    font-weight:700;cursor:pointer;box-shadow:var(--shadow)}
+  .mic.esc{animation:lat 1s infinite}
+  @keyframes lat{50%{transform:scale(1.03)}}
+  .vozres{text-align:center;color:var(--muted);margin-top:10px;min-height:1.4em}
+  .okmsg{text-align:center;color:var(--ok);font-weight:800;font-size:1.2rem;margin-top:12px}
+  .abandonar{margin-top:26px}
+  .modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+  .modal .caja{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:22px;max-width:360px;width:100%;box-shadow:var(--shadow)}
+  .modal p{margin:0 0 16px;font-size:1.05rem;line-height:1.4}
+  .stats{display:flex;gap:12px;margin:16px 0}
+  .stat{flex:1;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px;text-align:center;box-shadow:var(--shadow)}
+  .stat b{display:block;font-size:2rem}
+  ul.fails{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:.95rem;line-height:1.6}
+  .premio{text-align:center;font-size:3rem;margin:6px 0}
+
   /* Recursos extra */
-  .main.ancho{max-width:1100px}
   .recurso{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;
     background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px 16px;min-height:56px;
     margin-bottom:10px;color:var(--text);font-size:1.02rem;font-weight:600;cursor:pointer;box-shadow:var(--shadow)}
@@ -61,170 +242,25 @@
   .abrir-nueva{flex:none;display:flex;align-items:center;justify-content:center;text-align:center;width:112px;
     min-height:56px;padding:6px 8px;border-radius:14px;border:1px solid var(--border);background:var(--panel2);
     color:var(--text);font-size:.85rem;font-weight:600;line-height:1.2;text-decoration:none;box-shadow:var(--shadow)}
-  .abrir-nueva:active{transform:scale(.97)}
   .visor{border:1px solid var(--border);border-radius:14px;overflow:hidden;background:#fff;
     height:calc(100vh - 230px);height:calc(100dvh - 230px);min-height:380px}
   .visor iframe{width:100%;height:100%;border:0;display:block}
-  .hint a{color:var(--accent);font-weight:700}
-  /* Botón de dirección (un clic = media vuelta) */
-  .dirwrap{perspective:600px;margin-top:8px}
-  .dirbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:48px;
-    background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:12px;
-    font-size:.95rem;font-weight:600;cursor:pointer;padding:8px 10px}
-  .dirico{font-size:1.2rem;color:var(--accent)}
-  .dirbtn.giro{animation:media .3s ease-in-out}
-  @keyframes media{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
-  @media (prefers-reduced-motion:reduce){.dirbtn.giro{animation:none}}
   #printArea{display:none}
 
-  /* ---------- Menú lateral ---------- */
-  .side{position:fixed;top:0;left:0;bottom:0;width:min(300px,86vw);z-index:30;
-    background:var(--panel);border-right:1px solid var(--border);padding:0;display:flex;flex-direction:column;overflow:hidden;
-    transform:translateX(-100%);transition:transform .25s;box-shadow:var(--shadow)}
-  .side-fixed{flex:none;padding:14px 14px 12px;padding-top:max(14px,env(safe-area-inset-top));
-    border-bottom:1px solid var(--border);background:var(--panel)}
-  .side-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;
-    padding:0 14px max(28px,env(safe-area-inset-bottom))}
-  .side-fixed .modes{margin-top:12px}
-  .side.open{transform:none}
-  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;display:none}
-  .overlay.show{display:block}
-  .side-head{display:flex;justify-content:space-between;align-items:center}
-  .brand{font-size:1.4rem;font-weight:800;background:var(--grad);-webkit-background-clip:text;
-    background-clip:text;color:transparent}
-  .brand small{display:block;font-size:.72rem;font-weight:500;color:var(--muted);-webkit-text-fill-color:var(--muted)}
-  .close{background:none;border:none;color:var(--muted);font-size:1.5rem;cursor:pointer;width:44px;height:44px}
-  h2{font-size:.74rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:22px 0 9px}
-  .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .blocks{display:grid;grid-template-columns:1fr;gap:8px}
-  .mode{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:12px;
-    padding:10px 6px;min-height:46px;cursor:pointer;font-size:.9rem;line-height:1.2;transition:.15s;text-align:center}
-  .blocks .mode{text-align:left;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
-  .blocks .mode small{opacity:.75;font-size:.78rem}
-  .mode.on{background:var(--grad);border-color:transparent;color:#fff;font-weight:700}
-
-  /* Árbol de apartados */
-  .tree{margin:-2px 0 6px 20px}
-  .tree-tools{font-size:.9rem;color:var(--muted);margin-left:-5px}
-  .stem{height:12px;border-left:2px solid var(--border);margin-left:0}
-  .branch{position:relative;padding:4px 0 4px 24px}
-  .branch::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:2px solid var(--border)}
-  .branch:last-child::before{bottom:50%}
-  .conn{position:absolute;left:0;top:50%;width:20px;border-top:2px solid var(--border);transform:translateY(-1px)}
-  .conn::after{content:"";position:absolute;right:-3px;top:-6px;border-left:7px solid var(--border);
-    border-top:5px solid transparent;border-bottom:5px solid transparent}
-  .chip{background:var(--panel2);color:var(--text);border:1px solid var(--border);
-    border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;font-size:.92rem;transition:.15s;
-    display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left}
-  .chip.on{background:var(--grad);border-color:transparent;color:#fff;font-weight:600}
-  .chip small{opacity:.75;margin-left:6px}
-  .sro{display:block;font-style:normal;font-size:.72rem;font-weight:400;opacity:.8;line-height:1.2}
-  .mode .sro{display:inline;font-size:.8rem}
-  .theme-title span:first-child{min-width:0;padding-right:8px}
-  .mini{background:none;border:none;color:var(--muted);cursor:pointer;font-size:.9rem;
-    text-decoration:underline;padding:10px 10px;min-height:44px;text-transform:none;letter-spacing:0}
-  label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
-  select{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);
-    border-radius:12px;padding:12px 10px;font-size:16px;margin-bottom:10px}
-  .btn{background:var(--grad);color:#fff;border:none;border-radius:14px;padding:15px 20px;min-height:52px;
-    font-size:1.05rem;cursor:pointer;width:100%;font-weight:700;box-shadow:var(--shadow);transition:transform .1s}
-  .btn:active{transform:scale(.98)}
-  .btn:disabled{opacity:.4;cursor:not-allowed}
-  .btn.ghost{background:var(--panel2);border:1px solid var(--border);color:var(--text);font-weight:500;box-shadow:none}
-  .btn.ok{background:var(--ok)} .btn.fail{background:var(--fail)}
-
-  /* ---------- Contenido ---------- */
-  .main{padding:18px 16px calc(40px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
-  .sub{color:var(--muted);font-size:.95rem;margin:0 0 14px}
-  .panel{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:22px;box-shadow:var(--shadow)}
-  .actions{display:flex;gap:10px;margin-top:18px}
-  .center{text-align:center}
-  .big-num{font-size:3.2rem;font-weight:800;margin:4px 0;background:var(--grad);
-    -webkit-background-clip:text;background-clip:text;color:transparent}
-
-  /* Modo aprender */
-  .theme-title{font-size:.85rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);
-    margin:26px 0 10px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
-  .theme-title span:last-child{background:var(--panel2);border-radius:999px;padding:2px 10px;font-size:.78rem}
-  .item{background:var(--panel);border:1px solid var(--border);border-left:5px solid var(--accent);
-    border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;flex-direction:column;gap:2px;
-    box-shadow:var(--shadow);cursor:pointer}
-  .item .jp{font-size:1.5rem;line-height:1.3;transition:filter .15s}
-  .item .ro{font-size:1.5rem;opacity:.85;transition:filter .15s}
-  .item .es-txt{font-size:1.08rem;color:var(--es);margin-top:6px;font-weight:600;transition:filter .15s}
-  .item .nt{font-size:.85rem;color:var(--muted);font-style:italic;margin-top:2px;transition:filter .15s}
-  .h-es .item:not(.visto) .es-txt,
-  .h-es .item:not(.visto) .nt{filter:blur(8px);user-select:none}
-  .h-jp .item:not(.visto) .jp,
-  .h-jp .item:not(.visto) .ro{filter:blur(9px);user-select:none}
-
-  /* Flashcards */
-  .top{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--muted);margin-bottom:10px}
-  .top #posicion,.top #resTitulo{font-weight:700;font-size:1.05rem}
-  .salir{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;border-radius:12px;
-    border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:1.05rem;
-    font-weight:600;cursor:pointer;box-shadow:var(--shadow);transition:transform .1s}
-  .salir:active{transform:scale(.97)}
-  .bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-bottom:16px}
-  .bar>div{height:100%;background:var(--grad);width:0;transition:width .3s;border-radius:99px}
-  .scene{perspective:1200px;cursor:pointer}
-  .card{position:relative;width:100%;height:clamp(270px,calc(100vh - 340px),440px);height:clamp(270px,calc(100dvh - 340px),440px);transition:transform .5s;transform-style:preserve-3d}
-  .card.flipped{transform:rotateY(180deg)}
-  .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;
-    background:linear-gradient(160deg,var(--panel),var(--panel2));border:1px solid var(--border);
-    border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    padding:46px 18px 20px;overflow:hidden;text-align:center;box-shadow:var(--shadow)}
-  .fc{display:flex;flex-direction:column;align-items:center;max-width:100%}
-  .face.back{transform:rotateY(180deg)}
-  .tag{position:absolute;top:14px;left:16px;max-width:calc(100% - 32px);font-size:.74rem;color:var(--muted);
-    background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:3px 10px}
-  .big{font-size:calc(2.1rem*var(--k,1));line-height:1.25;word-break:break-word;font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP","Meiryo",system-ui,sans-serif}
-  .big.es{font-size:calc(1.9rem*var(--k,1));font-family:system-ui,sans-serif;font-weight:700;overflow-wrap:break-word}
-  .read{opacity:.85;margin-top:12px;font-size:calc(2.1rem*var(--k,1));letter-spacing:.02em;overflow-wrap:break-word}
-  /* Tarjetas con varias líneas (país · idioma · persona) */
-  .rows{display:flex;flex-direction:column;gap:10px;align-items:center}
-  .row{display:flex;align-items:baseline;justify-content:center;gap:12px;flex-wrap:wrap}
-  .big.sm{font-size:calc(1.6rem*var(--k,1))}
-  .row .read{margin-top:0;font-size:calc(1.6rem*var(--k,1))}
-  .big.es.multi{font-size:calc(1.45rem*var(--k,1));line-height:1.6;white-space:pre-line}
-  .item .rows{align-items:flex-start;gap:2px}
-  .item .row{justify-content:flex-start;gap:12px}
-  .item .rows .jp,.item .rows .ro{font-size:1.3rem}
-  .item .es-txt{white-space:pre-line}
-  .note{color:var(--muted);margin-top:12px;font-size:max(.7rem,calc(.9rem*var(--k,1)));font-style:italic}
-  .hint{text-align:center;color:var(--muted);font-size:.8rem;margin-top:14px}
-  .stats{display:flex;gap:12px;margin:16px 0}
-  .stat{flex:1;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px;
-    text-align:center;box-shadow:var(--shadow)}
-  .stat b{display:block;font-size:2rem}
-  ul.fails{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:.95rem;line-height:1.6}
-
-  /* Gestos en móvil */
-  .scene{touch-action:pan-y;will-change:transform}
-  .scene[data-dir="ok"] .face{box-shadow:0 0 0 3px var(--ok),var(--shadow)}
-  .scene[data-dir="fail"] .face{box-shadow:0 0 0 3px var(--fail),var(--shadow)}
-  .scene.shake{animation:shake .35s}
-  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}
-    40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
-  .hint.warn{color:var(--accent);font-weight:700}
-
-  /* Escritorio: menú siempre visible */
-  .listo{margin-top:22px}
+  /* Escritorio: menú fijo (se puede ocultar) */
   @media (min-width:900px){
-    .listo{display:none}
-    :root{--side:290px}
     .side{transform:none;box-shadow:none;width:var(--side)}
+    body{padding-left:var(--side);transition:padding-left .25s}
     .overlay{display:none!important}
-    .burger,.close{display:none}
-    body{padding-left:var(--side)}
+    body.sin-menu{padding-left:0}
+    body.sin-menu .side{transform:translateX(-100%)}
   }
 
-  /* ---------- Documento (vista previa en pantalla = lo que se imprime) ---------- */
+  /* ---------- Documento (vista previa = lo que se imprime) ---------- */
   .doc{color:#000;font-size:14px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .doc h1{font-size:1.5em;margin:0 0 .2em}
   .doc .pmeta{margin:0 0 1em;color:#555;font-size:.9em}
-  .doc h2{font-size:1.3em;margin:0 0 .5em;padding-bottom:.2em;border-bottom:2px solid #d94b5b;
-    color:#000;text-transform:none;letter-spacing:0}
+  .doc h2{font-size:1.3em;margin:0 0 .5em;padding-bottom:.2em;border-bottom:2px solid #d94b5b;color:#000;text-transform:none;letter-spacing:0}
   .doc section.nueva{margin-top:2em;padding-top:1.2em;border-top:2px dashed #bbb}
   .doc table{width:100%;border-collapse:collapse;margin:0 0 1.2em;table-layout:fixed}
   .doc caption{caption-side:top;text-align:left;font-weight:700;font-size:1.05em;padding:.2em 0;break-after:avoid}
@@ -234,11 +270,9 @@
   .doc td.j{font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP","Meiryo",system-ui,sans-serif;font-size:1.1em}
   .doc th:nth-child(1),.doc td.j{width:30%} .doc th:nth-child(2),.doc td.r{width:30%} .doc th:nth-child(3),.doc td.e{width:40%}
   .doc .snota{margin:-.6em 0 1.2em;padding:0;background:none;border:0;border-radius:0;font-size:.95em;font-style:italic;color:#444}
-  .snota{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);font-size:.95rem}
   .doc .nt{display:block;color:#555;font-size:.85em;font-style:italic}
   .papel{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 14px;box-shadow:var(--shadow);margin-top:6px}
   @media (max-width:600px){.papel{padding:14px 10px}.papel .doc{font-size:12px}}
-  .salir.imprimir{background:var(--grad);color:#fff;border-color:transparent}
   #docAcciones{display:flex;justify-content:space-between;gap:10px;margin-bottom:10px}
   @media print{
     @page{size:A4;margin:11mm}
@@ -254,61 +288,50 @@
 </head>
 <body>
 
-<!-- ============ MENÚ LATERAL ============ -->
 <div class="overlay" id="overlay"></div>
-<aside class="side" id="side">
-  <div class="side-fixed">
-    <div class="side-head">
-      <div class="brand">にほんご<small>Flashcards de clase</small></div>
-      <button class="close" id="cerrar" aria-label="Cerrar menú">✕</button>
-    </div>
-    <div class="modes">
-      <button class="mode" id="mLearn">📖 Aprender</button>
-      <button class="mode" id="mFlash">🃏 Flashcards</button>
-      <button class="mode" id="mRes">🔗 Recursos extra</button>
-      <button class="mode" id="mPrint">🖨 Imprimir recursos</button>
-    </div>
-    <div class="dirwrap">
-      <button class="dirbtn" id="dirBtn" aria-live="polite" title="Tocar para dar la vuelta">
-        <span class="dirico" aria-hidden="true">⇄</span><span id="dirTxt">Español → Japonés</span>
-      </button>
-    </div>
-  </div>
 
+<!-- ============ MENÚ ============ -->
+<aside class="side" id="side">
+  <div class="side-head">
+    <div class="brand">にほんご</div>
+    <button class="close" id="cerrar" aria-label="Ocultar menú">‹</button>
+  </div>
   <div class="side-scroll">
-    <div id="sideBody">
-      <h2>Bloque</h2>
-      <div class="blocks" id="listaBloques"></div>
-    </div>
-    <button class="btn listo" id="listo">Listo</button>
+    <div class="acct" id="acct"></div>
+    <nav class="nav" id="nav"></nav>
+    <h2>Ajustes</h2>
+    <div id="ajustes"></div>
   </div>
 </aside>
 
-<!-- ============ CONTENIDO ============ -->
 <header class="topbar">
-  <button class="iconbtn burger" id="abrir" aria-label="Abrir o cerrar opciones">⋮</button>
-  <h1 id="titulo">Flashcards</h1>
-  <span class="spacer"></span>
-  <button class="iconbtn hidden" id="cuentaBtn" aria-label="Cuenta" title="Cuenta" aria-haspopup="true">👤</button>
-  <button class="iconbtn" id="temaBtn" aria-label="Cambiar modo claro/oscuro" title="Modo claro / oscuro">🌙</button>
+  <button class="iconbtn" id="abrir" aria-label="Menú">☰</button>
+  <h1 id="titulo">Aprender</h1>
 </header>
-<div class="cuenta hidden" id="cuentaPanel" role="dialog" aria-label="Cuenta"></div>
 
-<main class="main">
+<main class="main" id="main">
 
-  <!-- Modo aprender -->
   <section id="vLearn">
     <div class="seg" id="ocultarSeg" role="group" aria-label="Ocultar texto">
       <button data-v="none" class="on">👁 Sin ocultar</button>
       <button data-v="es">Ocultar español</button>
       <button data-v="jp">Ocultar japonés</button>
     </div>
-    <p class="sub" id="learnCount"></p>
-    <div id="learnList"></div>
-    <div class="actions"><button class="btn" id="irRepasar">Repasar esto con flashcards →</button></div>
+    <div id="learnBody"></div>
   </section>
 
-  <!-- Recursos extra -->
+  <section id="vExam" class="hidden">
+    <p class="sub">Elige un bloque y un tema. Cada tema tiene tres niveles: Cobre, Plata y Oro.</p>
+    <div id="examBody"></div>
+  </section>
+
+  <section id="vRank" class="hidden">
+    <div id="rankBody"></div>
+  </section>
+
+  <section id="vGame" class="hidden"></section>
+  <section id="vEnd" class="hidden"></section>
+
   <section id="vRes" class="hidden">
     <div id="resLista">
       <p class="sub">Elige un recurso: se abre aquí dentro, sin salir de la app.</p>
@@ -321,7 +344,6 @@
     </div>
   </section>
 
-  <!-- Vista previa del material (imprimir / PDF) -->
   <section id="vDoc" class="hidden">
     <div id="docAcciones">
       <button class="salir" id="docSalir" aria-label="Salir de la vista previa">← Salir</button>
@@ -331,76 +353,14 @@
     <p class="hint">Es la vista previa de lo que se imprime. Con «Imprimir / PDF» puedes imprimirlo o elegir «Guardar como PDF».</p>
   </section>
 
-  <!-- Inicio flashcards -->
-  <section id="vFlash" class="hidden">
-    <div class="panel center">
-      <p class="sub" id="flashBloque" style="margin-bottom:0"></p>
-      <div class="big-num" id="flashCount">0</div>
-      <button class="btn" id="empezar">Empezar</button>
-    </div>
-    <p class="hint">Elige bloque y apartados en el menú ⋮</p>
-  </section>
-
-  <!-- Estudio -->
-  <section id="vStudy" class="hidden">
-    <div class="top"><span id="posicion"></span><button class="salir" id="salir" aria-label="Salir de la sesión">← Salir</button></div>
-    <div class="bar"><div id="barra"></div></div>
-    <div class="scene" id="scene">
-      <div class="card" id="card">
-        <div class="face front" id="front"></div>
-        <div class="face back" id="back"></div>
-      </div>
-    </div>
-    <div class="hint" id="hint">Toca la tarjeta para girarla · Teclado: Espacio, 1 = fallé, 2 = la sabía</div>
-    <div class="actions">
-      <button class="btn fail" id="btnFail">✗ Fallé</button>
-      <button class="btn ok" id="btnOk">✓ La sabía</button>
-    </div>
-  </section>
-
-  <!-- Resultado -->
-  <section id="vEnd" class="hidden">
-    <h2 style="margin-top:4px">Sesión terminada</h2>
-    <div class="stats">
-      <div class="stat"><b id="sOk" style="color:var(--ok)">0</b>acertadas</div>
-      <div class="stat"><b id="sFail" style="color:var(--fail)">0</b>falladas</div>
-      <div class="stat"><b id="sPct">0%</b>de acierto</div>
-    </div>
-    <div class="panel hidden" id="failsBox">
-      <strong>Para repasar (falladas):</strong>
-      <ul class="fails" id="failsList"></ul>
-    </div>
-    <div class="panel hidden" id="okBox" style="margin-top:12px">
-      <strong>Las que sabías:</strong>
-      <ul class="fails" id="okList"></ul>
-    </div>
-    <div class="actions">
-      <button class="btn" id="repetirFallos">Repetir las falladas</button>
-      <button class="btn ghost" id="volver">Volver</button>
-    </div>
-  </section>
-
 </main>
 
-<!-- Contenido para imprimir (se rellena al pulsar «Imprimir recursos») -->
+<div class="modal hidden" id="modal"><div class="caja"><p id="modalTxt"></p>
+  <div class="actions" style="margin-top:0"><button class="btn ghost" id="mNo">Seguir</button><button class="btn" id="mSi">Abandonar</button></div></div></div>
+
 <div id="printArea" class="doc"></div>
 
 <script>
-/* ==========================================================================
-   TU TEMARIO  —  ESTO ES LO ÚNICO QUE TIENES QUE EDITAR
-   --------------------------------------------------------------------------
-   Estructura:   BLOQUE  →  SUBBLOQUES  →  CARTAS
-
-   Bloque (solo se puede estudiar uno a la vez):
-     id, nombre, icono, subbloques: [ ... ]
-
-   Subbloque (dentro de un bloque puedes elegir todos o solo algunos):
-     id      → identificador único dentro del bloque, sin espacios
-     nombre  → como se verá en pantalla
-     cartas  → lista de [japonés, romaji, español, nota opcional]
-
-   Si un bloque tiene un solo subbloque, no se muestra el árbol de apartados.
-   ========================================================================== */
 const BLOQUES = [
   {
     id: "expresiones", nombre: "Expresiones", icono: "💬",
@@ -742,37 +702,30 @@ const BLOQUES = [
    LÓGICA (no hace falta tocar nada de aquí hacia abajo)
    ========================================================================== */
 const $ = s => document.querySelector(s);
-
-/* ---------- Modo claro / oscuro ---------- */
-function aplicarTema(t) {
-  document.documentElement.dataset.theme = t;
-  $("#temaBtn").textContent = t === "dark" ? "☀️" : "🌙";
-  localStorage.setItem("jp-tema", t);
-}
-aplicarTema(localStorage.getItem("jp-tema") ||
-  (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
-$("#temaBtn").onclick = () =>
-  aplicarTema(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
-
-/* Duración del giro de la tarjeta (debe coincidir con el CSS: .card transition .5s) */
-const GIRO_MS = 520;
-
-/* ---------- Datos aplanados ---------- */
-/* Primera letra en mayúscula (cada línea), tanto en romaji como en español */
+const esc = s => { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; };
+const lineas = s => String(s ?? "").split("\n");
+const plano = s => String(s ?? "").replace(/\n/g, " / ");
+const esMulti = c => c.jp.includes("\n");
+const barajar = a => { for (let i = a.length - 1; i > 0; i--) {
+  const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const cap = t => t == null ? t : String(t).split("\n")
   .map(l => l.replace(/^([^\p{L}\p{N}]*)(\p{L})/u, (m, a, b) => a + b.toLocaleUpperCase("es"))).join("\n");
-
-/* Título de un tema con su nombre en japonés: «Mi familia · Watashi no kazoku» */
 const etq   = x => x.ro ? `${x.nombre} · ${cap(x.ro)}` : x.nombre;
 const etqJp = x => x.ro ? `${x.nombre} · ${x.jp} · ${cap(x.ro)}` : x.nombre;
+const hash = s => { let h = 2166136261; for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+const ls = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
+             set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 
-const todas = BLOQUES.flatMap(b => b.subbloques.flatMap(s => s.cartas.map(([jp, lectura, es, nota]) => ({
-  id: b.id + "|" + s.id + "|" + jp,
-  bloque: b.id, sub: s.id, subNombre: etq(s), bloqueNombre: b.nombre,
-  jp, lectura: cap(lectura), es: cap(es), nota: cap(nota)
-}))));
+/* ---------- Datos aplanados ---------- */
+const todas = BLOQUES.flatMap(b => b.subbloques.flatMap(s => s.cartas.map(([jp, lectura, es, nota]) => {
+  const id = b.id + "|" + s.id + "|" + jp;
+  return { id, h: hash(id), bloque: b.id, sub: s.id, jp, lectura: cap(lectura), es: cap(es), nota: cap(nota) };
+})));
+const porHash = Object.fromEntries(todas.map(c => [c.h, c]));
+const cartasDe = (bid, sid) => todas.filter(c => c.bloque === bid && c.sub === sid);
+const subDe = (bid, sid) => BLOQUES.find(b => b.id === bid).subbloques.find(s => s.id === sid);
 
-/* ---------- Recursos extra (se ven dentro de la app) ---------- */
+/* ---------- Recursos extra ---------- */
 const RECURSOS = [
   { nombre: "Kahoot Hiragana 1", url: "https://create.kahoot.it/share/hiragana-1-japones/8e845123-87b8-4ba7-9f6e-1152d19b2946" },
   { nombre: "Kahoot Hiragana 2", url: "https://create.kahoot.it/share/hiragana-2-japones/8d588090-9b20-4dd2-8fbb-331493745fa7" },
@@ -784,216 +737,443 @@ const RECURSOS = [
   // ← añade más recursos aquí: { nombre: "…", url: "…" }
 ];
 
-/* Selección: un solo bloque a la vez + los subbloques marcados dentro de él */
-const cfg = { bloque: BLOQUES[0].id, abierto: false, subs: {} };
-BLOQUES.forEach(b => cfg.subs[b.id] = new Set(b.subbloques.map(s => s.id)));
+/* ---------- Ajustes (tema, dirección, color) ---------- */
+const ACCENTS = [
+  { n: "Coral", c: null }, { n: "Azul", c: "#4c8dff" }, { n: "Verde", c: "#2fb58a" }, { n: "Violeta", c: "#9b6bf0" },
+  { n: "Ámbar", c: "#f2a02e" }, { n: "Turquesa", c: "#1fb5c9" }, { n: "Rosa", c: "#e463ad" }, { n: "Lima", c: "#8bbd2c" }
+];
+const AJ = { tema: "dark", dir: "es-jp", color: null, apodo: "", ocultar: "none" };
+const DIR_TXT = { "es-jp": "Español → Japonés", "jp-es": "Japonés → Español" };
 
-const bloqueActual = () => BLOQUES.find(b => b.id === cfg.bloque);
-const seleccion = () => todas.filter(c => c.bloque === cfg.bloque && cfg.subs[cfg.bloque].has(c.sub));
-
-let modo = "flash";           // learn | flash | study | end
-let deck = [], idx = 0, girada = false, animando = false, ok = [], fail = [];
-
-const esc = s => { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; };
-
-/* Tarjetas con varias líneas: se separan con "\n" (p. ej. país / idioma / persona) */
-const lineas = s => String(s ?? "").split("\n");
-const plano = s => String(s ?? "").replace(/\n/g, " / ");
-const esMulti = c => c.jp.includes("\n");
-
-/* Tamaño de letra según la longitud, para que las frases largas quepan en la tarjeta */
-function tamJP(c) {
-  const n = Math.max(c.jp.length, (c.lectura || "").length);
-  return n <= 14 ? "2.1rem" : n <= 24 ? "1.8rem" : n <= 40 ? "1.45rem" : n <= 60 ? "1.2rem" : "1.05rem";
+function aplicarTema(t) {
+  AJ.tema = t; document.documentElement.dataset.theme = t; ls.set("jp2-tema", t);
 }
-function tamES(c) {
-  const n = c.es.length;
-  return n <= 30 ? "1.9rem" : n <= 55 ? "1.5rem" : "1.25rem";
+function aplicarColor(c) {
+  AJ.color = c; ls.set("jp2-color", c || "");
+  const r = document.documentElement.style;
+  if (c) { r.setProperty("--accent", c); r.setProperty("--accent2", `color-mix(in srgb, ${c} 62%, #ffb36b)`); }
+  else { r.removeProperty("--accent"); r.removeProperty("--accent2"); }
 }
-const barajar = a => { for (let i = a.length - 1; i > 0; i--) {
-  const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+aplicarTema(ls.get("jp2-tema", "") || ls.get("jp-tema", "") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+aplicarColor(ls.get("jp2-color", "") || null);
+AJ.dir = DIR_TXT[ls.get("jp2-dir", "")] ? ls.get("jp2-dir") : "es-jp";
+AJ.apodo = ls.get("jp2-apodo", "");
 
-/* ---------- Menú lateral (en móvil: ⋮ abre y cierra) ---------- */
-const menuAbierto = () => $("#side").classList.contains("open");
-const abrirMenu = () => { $("#side").classList.add("open"); $("#overlay").classList.add("show"); };
-const cerrarMenu = () => { $("#side").classList.remove("open"); $("#overlay").classList.remove("show"); };
-$("#abrir").onclick = () => menuAbierto() ? cerrarMenu() : abrirMenu();
-$("#cerrar").onclick = cerrarMenu;
-$("#listo").onclick = cerrarMenu;
-$("#overlay").onclick = cerrarMenu;
-
-function pintarSidebar() {
-  const lb = $("#listaBloques");
-  lb.innerHTML = "";
-  BLOQUES.forEach(b => {
-    const n = todas.filter(c => c.bloque === b.id).length;
-    const btn = document.createElement("button");
-    const activo = b.id === cfg.bloque, desplegable = b.subbloques.length > 1;
-    btn.className = "mode" + (activo ? " on" : "");
-    if (desplegable) btn.setAttribute("aria-expanded", String(activo && cfg.abierto));
-    btn.innerHTML = `<span>${b.icono || ""} ${esc(b.nombre)}${b.ro ? `<em class="sro"> · ${esc(b.ro)}</em>` : ""}</span><small>${n}${desplegable ? (activo && cfg.abierto ? " ▾" : " ▸") : ""}</small>`;
-    btn.onclick = () => {
-      // Mismo bloque: abre/cierra sus apartados. Otro bloque: lo elige y lo abre.
-      if (b.id === cfg.bloque) cfg.abierto = !cfg.abierto;
-      else { cfg.bloque = b.id; cfg.abierto = true; }
-      refrescar();
-    };
-    lb.appendChild(btn);
-
-    // Árbol: del bloque activo (y abierto) salen sus apartados
-    if (activo && cfg.abierto && desplegable) {
-      const tree = document.createElement("div");
-      tree.className = "tree";
-      tree.innerHTML =
-        `<div class="tree-tools">Elegir: <button class="mini" data-a="all">todos</button>` +
-        `<button class="mini" data-a="none">ninguno</button></div><div class="stem"></div>`;
-      tree.querySelector('[data-a="all"]').onclick = () => {
-        b.subbloques.forEach(s => cfg.subs[b.id].add(s.id)); refrescar(); };
-      tree.querySelector('[data-a="none"]').onclick = () => { cfg.subs[b.id].clear(); refrescar(); };
-
-      b.subbloques.forEach(s => {
-        const br = document.createElement("div");
-        br.className = "branch";
-        br.innerHTML = `<i class="conn"></i>`;
-        const chip = document.createElement("button");
-        chip.className = "chip" + (cfg.subs[b.id].has(s.id) ? " on" : "");
-        chip.innerHTML = `<span>${esc(s.nombre)}${s.ro ? `<em class="sro">${esc(cap(s.ro))}</em>` : ""}</span><small>${s.cartas.length}</small>`;
-        chip.onclick = () => {
-          const set = cfg.subs[b.id];
-          if (set.size === b.subbloques.length) {
-            // Todo estaba marcado: el primer clic deja SOLO este apartado
-            set.clear(); set.add(s.id);
-          } else if (set.has(s.id)) {
-            set.delete(s.id);
-            if (set.size === 0) b.subbloques.forEach(x => set.add(x.id));  // sin ninguno → vuelve a todos
-          } else {
-            set.add(s.id);                                                   // añade a lo ya elegido
-          }
-          refrescar();
-        };
-        br.appendChild(chip);
-        tree.appendChild(br);
-      });
-      lb.appendChild(tree);
-    }
-  });
-
-  $("#mLearn").classList.toggle("on", modo === "learn");
-  $("#mRes").classList.toggle("on", modo === "res");
-  $("#mFlash").classList.toggle("on", !["learn", "res", "doc"].includes(modo));
-  $("#mPrint").classList.toggle("on", modo === "doc");
-  $("#sideBody").classList.toggle("hidden", modo === "res" || modo === "doc");
-  $("#dirBtn").classList.toggle("hidden", ["learn", "res", "doc"].includes(modo));
-}
+/* ---------- Progreso (por palabra y nivel) ---------- */
+/* P.k[nivel][hash]=1 → palabra acertada en ese nivel · P.m["bloque|tema|nivel"]=1 → medalla · P.f[hash]=1 → palabra fallada */
+const NIVELES = [
+  { k: "cobre", n: "Cobre", modo: "elegir",  ico: "👆", txt: "Elige la respuesta correcta" },
+  { k: "plata", n: "Plata", modo: "escribir", ico: "⌨️", txt: "Escribe la respuesta" },
+  { k: "oro",   n: "Oro",   modo: "hablar",  ico: "🎤", txt: "Dila en voz alta" }
+];
+const P = { k: { cobre: {}, plata: {}, oro: {} }, m: {}, f: {} };
+(function () {
+  try { const s = JSON.parse(ls.get("jp2-prog", "null")); if (s) { Object.assign(P.k, s.k || {}); P.m = s.m || {}; P.f = s.f || {}; } } catch (e) {}
+})();
+let version = 0;
+function guardarLocal() { ls.set("jp2-prog", JSON.stringify(P)); version++; }
+const conocidas = (bid, sid, nv) => cartasDe(bid, sid).filter(c => P.k[nv][c.h]).length;
+const tieneMedalla = (bid, sid, nv) => !!P.m[`${bid}|${sid}|${nv}`];
+const medallasDe = (bid, sid) => NIVELES.filter(n => tieneMedalla(bid, sid, n.k)).length;
+const desbloqueado = (bid, sid, i) => i === 0 || tieneMedalla(bid, sid, NIVELES[i - 1].k);
+const puntos = () => NIVELES.reduce((t, n) => t + Object.keys(P.k[n.k]).filter(h => porHash[h]).length, 0);
+const fallosVivos = () => Object.keys(P.f).filter(h => porHash[h]).map(h => porHash[h]);
 
 /* ---------- Vistas ---------- */
+let vista = "learn";
+const VISTAS = { learn: "vLearn", exam: "vExam", rank: "vRank", game: "vGame", end: "vEnd", res: "vRes", doc: "vDoc" };
+const TITULOS = { learn: "Aprender", exam: "Examen", rank: "Ranking", game: "Examen", end: "Resultado", res: "Recursos extra", doc: "Material para imprimir" };
+const enJuego = () => vista === "game";
+
+function ir(v) {
+  if (enJuego() && v !== "game") return;
+  vista = v; render();
+}
 function render() {
-  const vistas = { learn: "vLearn", flash: "vFlash", study: "vStudy", end: "vEnd", res: "vRes", doc: "vDoc" };
-  Object.entries(vistas).forEach(([m, id]) => $("#" + id).classList.toggle("hidden", m !== modo));
-  if (modo !== "res") cerrarRecurso();
-  if (modo === "doc") $("#docPrev").innerHTML = htmlRecursos();
-  document.querySelector(".main").classList.toggle("ancho", modo === "doc" || (modo === "res" && !$("#resVisor").classList.contains("hidden")));
-  refrescar();
+  Object.entries(VISTAS).forEach(([m, id]) => $("#" + id).classList.toggle("hidden", m !== vista));
+  if (vista !== "res") cerrarRecurso();
+  if (vista === "doc") $("#docPrev").innerHTML = htmlRecursos();
+  $("#main").classList.toggle("ancho", vista === "doc" || (vista === "res" && !$("#resVisor").classList.contains("hidden")));
+  $("#titulo").textContent = G && vista === "game" ? (G.tipo === "repasar" ? "Repasar fallos" : "Examen") : TITULOS[vista];
+  const ab = $("#abrir");
+  ab.textContent = enJuego() ? "🔒" : "☰"; ab.disabled = enJuego();
+  ab.setAttribute("aria-label", enJuego() ? "Menú bloqueado durante el examen" : "Menú");
+  if (enJuego()) cerrarMenu();
+  if (vista === "learn") pintarLearn();
+  if (vista === "exam") pintarExam();
+  if (vista === "rank") pintarRank();
+  if (vista === "end") pintarFin();
+  pintarMenu();
+  scrollTo(0, 0);
 }
 
-function refrescar() {
-  pintarSidebar();
-  $("#titulo").textContent = modo === "learn" ? "Aprender · " + bloqueActual().nombre
-    : modo === "end" ? "Resultado" : modo === "res" ? "Recursos extra" : modo === "doc" ? "Material para imprimir" : "Flashcards · " + bloqueActual().nombre;
-  if (modo === "learn") pintarLearn();
-  if (modo === "flash") pintarFlashHome();
+/* ---------- Menú ---------- */
+const escritorio = () => matchMedia("(min-width:900px)").matches;
+const menuAbierto = () => escritorio() ? !document.body.classList.contains("sin-menu") : $("#side").classList.contains("open");
+function abrirMenu() {
+  if (enJuego()) return;
+  if (escritorio()) document.body.classList.remove("sin-menu");
+  else { $("#side").classList.add("open"); $("#overlay").classList.add("show"); }
+}
+function cerrarMenu() {
+  if (escritorio()) document.body.classList.add("sin-menu");
+  else { $("#side").classList.remove("open"); $("#overlay").classList.remove("show"); }
+}
+$("#abrir").onclick = () => menuAbierto() ? cerrarMenu() : abrirMenu();
+$("#cerrar").onclick = cerrarMenu;
+$("#overlay").onclick = cerrarMenu;
+
+function pintarMenu() {
+  const items = [
+    ["learn", "📖", "Aprender"], ["exam", "📝", "Examen"], ["rank", "🏆", "Ranking"],
+    ["repasar", "🔁", "Repasar fallos"], ["doc", "🖨", "Imprimir"], ["res", "🔗", "Recursos extra"]
+  ];
+  const nf = fallosVivos().length;
+  const nav = $("#nav");
+  nav.innerHTML = "";
+  items.forEach(([v, ico, txt]) => {
+    const b = document.createElement("button");
+    const off = v === "repasar" && nf === 0;
+    b.className = "navb" + (v === vista || (v === "exam" && vista === "end") ? " on" : "");
+    b.disabled = off;
+    b.innerHTML = `<span class="ic">${ico}</span><span>${txt}</span>` + (v === "repasar" && nf ? `<span class="bd">${nf}</span>` : "");
+    b.onclick = () => {
+      if (v === "repasar") { if (nf) { iniciarRepaso(); } }
+      else ir(v);
+      if (!escritorio()) cerrarMenu();
+    };
+    nav.appendChild(b);
+  });
+  pintarAjustes(); pintarCuenta();
 }
 
-/* ---------- Modo Aprender ---------- */
+function pintarAjustes() {
+  const a = $("#ajustes");
+  a.innerHTML =
+    `<button class="ajrow" id="ajTema"><span>${AJ.tema === "dark" ? "🌙 Modo noche" : "☀️ Modo día"}</span><span class="v">Cambiar</span></button>` +
+    `<button class="ajrow" id="ajDir"><span>⇄ ${DIR_TXT[AJ.dir]}</span><span class="v">Cambiar</span></button>` +
+    `<div class="colores"><div class="t">Mi color</div><div class="sw" id="sw"></div></div>`;
+  $("#ajTema").onclick = () => { aplicarTema(AJ.tema === "dark" ? "light" : "dark"); pintarAjustes(); };
+  $("#ajDir").onclick = () => { AJ.dir = AJ.dir === "es-jp" ? "jp-es" : "es-jp"; ls.set("jp2-dir", AJ.dir); pintarAjustes(); };
+  ACCENTS.forEach(x => {
+    const s = document.createElement("button");
+    s.className = "swatch" + ((x.c || null) === (AJ.color || null) ? " on" : "");
+    s.style.background = x.c || "linear-gradient(135deg,#e8566e,#ff8a5c)";
+    s.title = x.n; s.setAttribute("aria-label", "Color " + x.n);
+    s.onclick = () => { aplicarColor(x.c); pintarAjustes(); };
+    $("#sw").appendChild(s);
+  });
+}
+
+/* ---------- Aprender ---------- */
+const UI = { learn: { b: null, s: null }, exam: { b: null, s: null, nv: {} } };
+let ocultarV = "none";
+document.querySelectorAll("#ocultarSeg button").forEach(btn => btn.onclick = () => {
+  ocultarV = AJ.ocultar = btn.dataset.v;
+  document.querySelectorAll("#ocultarSeg button").forEach(x => x.classList.toggle("on", x === btn));
+  pintarLearn();
+});
+
+function arbol(cont, st, extraBloque, extraTema, cuerpoTema) {
+  cont.innerHTML = "";
+  BLOQUES.forEach(b => {
+    const n = todas.filter(c => c.bloque === b.id).length;
+    const bb = document.createElement("button");
+    bb.className = "blq" + (st.b === b.id ? " on" : "");
+    bb.innerHTML = `<span>${b.icono || ""}</span><span>${esc(etq(b))}</span><span class="fl">${extraBloque(b, n)}<span>${st.b === b.id ? "▾" : "▸"}</span></span>`;
+    bb.onclick = () => { st.b = st.b === b.id ? null : b.id; st.s = null; vista === "learn" ? pintarLearn() : pintarExam(); };
+    cont.appendChild(bb);
+    if (st.b !== b.id) return;
+    const ts = document.createElement("div"); ts.className = "temas";
+    b.subbloques.forEach(s => {
+      const tb = document.createElement("button");
+      const abierto = st.s === s.id;
+      tb.className = "tema" + (abierto ? " on" : "");
+      tb.innerHTML = `<span class="tn">${esc(s.nombre)}${s.ro ? `<em class="sro">${esc(cap(s.ro))}</em>` : ""}</span>${extraTema(b, s)}<span class="cnt">${abierto ? "▾" : "▸"}</span>`;
+      tb.onclick = () => { st.s = abierto ? null : s.id; vista === "learn" ? pintarLearn() : pintarExam(); };
+      ts.appendChild(tb);
+      if (abierto) ts.appendChild(cuerpoTema(b, s));
+    });
+    cont.appendChild(ts);
+  });
+}
+
 function pintarLearn() {
-  const b = bloqueActual();
-  const sel = seleccion();
-  $("#learnCount").textContent = sel.length + (sel.length === 1 ? " tarjeta" : " tarjetas");
-  $("#irRepasar").disabled = sel.length === 0;
-  const cont = $("#learnList");
+  const cont = $("#learnBody");
   cont.classList.toggle("h-es", ocultarV === "es");
   cont.classList.toggle("h-jp", ocultarV === "jp");
-  cont.innerHTML = "";
-  if (!sel.length) { cont.innerHTML = `<p class="sub">No hay nada seleccionado. Abre el menú ⋮ y elige algún apartado.</p>`; return; }
-
-  b.subbloques.forEach(s => {
-    const cartas = sel.filter(c => c.sub === s.id);
-    if (!cartas.length) return;
-    if (b.subbloques.length > 1) {
-      const h = document.createElement("div");
-      h.className = "theme-title";
-      h.innerHTML = `<span>${esc(etqJp(s))}</span><span>${cartas.length}</span>`;
-      cont.appendChild(h);
-    }
-    if (s.nota) {
-      const n = document.createElement("p");
-      n.className = "snota";
-      n.textContent = s.nota;
-      cont.appendChild(n);
-    }
-    cartas.forEach(c => {
+  arbol(cont, UI.learn, (b, n) => `<span>${n}</span>`, (b, s) => `<span class="cnt">${s.cartas.length}</span>`, (b, s) => {
+    const w = document.createElement("div"); w.className = "palabras";
+    if (s.nota) { const n = document.createElement("p"); n.className = "snota"; n.textContent = s.nota; w.appendChild(n); }
+    cartasDe(b.id, s.id).forEach(c => {
       const el = document.createElement("div");
       el.className = "item";
       let jpHtml;
       if (esMulti(c)) {
         const jp = lineas(c.jp), ro = lineas(c.lectura);
-        jpHtml = `<div class="rows">` + jp.map((t, i) =>
-          `<div class="row"><span class="jp jpfont">${esc(t)}</span><span class="ro">${esc(ro[i] || "")}</span></div>`
-        ).join("") + `</div>`;
-      } else {
-        jpHtml = `<div class="jp jpfont">${esc(c.jp)}</div>` +
-                 `<div class="ro">${esc(c.lectura || "⚠ falta romaji")}</div>`;
-      }
-      el.innerHTML =
-        jpHtml +
-        `<div class="es-txt">${esc(c.es)}</div>` +
-        (c.nota ? `<div class="nt">${esc(c.nota)}</div>` : "");
+        jpHtml = `<div class="rows">` + jp.map((t, i) => `<div class="row"><span class="jp jpfont">${esc(t)}</span><span class="ro">${esc(ro[i] || "")}</span></div>`).join("") + `</div>`;
+      } else jpHtml = `<div class="jp jpfont">${esc(c.jp)}</div><div class="ro">${esc(c.lectura || "⚠ falta romaji")}</div>`;
+      el.innerHTML = jpHtml + `<div class="es-txt">${esc(c.es)}</div>` + (c.nota ? `<div class="nt">${esc(c.nota)}</div>` : "");
       el.onclick = () => el.classList.toggle("visto");
-      cont.appendChild(el);
+      w.appendChild(el);
     });
+    return w;
   });
 }
-let ocultarV = "none";
-document.querySelectorAll("#ocultarSeg button").forEach(btn => btn.onclick = () => {
-  ocultarV = btn.dataset.v;
-  document.querySelectorAll("#ocultarSeg button").forEach(x => x.classList.toggle("on", x === btn));
-  pintarLearn();
-});
+
+/* ---------- Examen: temas con niveles ---------- */
+const nivelPorDefecto = (bid, sid) => {
+  const i = NIVELES.findIndex(n => !tieneMedalla(bid, sid, n.k));
+  return i < 0 ? NIVELES.length - 1 : i;
+};
+function pintarExam() {
+  arbol($("#examBody"), UI.exam,
+    (b) => { const t = b.subbloques.length * 3, h = b.subbloques.reduce((a, s) => a + medallasDe(b.id, s.id), 0); return `<span>${h} de ${t}</span>`; },
+    (b, s) => `<span class="meds">${NIVELES.map(n => `<i class="med ${n.k}${tieneMedalla(b.id, s.id, n.k) ? " on" : ""}"></i>`).join("")}</span><span class="cnt">${medallasDe(b.id, s.id)} de 3</span>`,
+    (b, s) => selectorNiveles(b, s));
+}
+function selectorNiveles(b, s) {
+  const key = b.id + "|" + s.id;
+  if (UI.exam.nv[key] == null) UI.exam.nv[key] = nivelPorDefecto(b.id, s.id);
+  const i = UI.exam.nv[key], nv = NIVELES[i], N = cartasDe(b.id, s.id).length;
+  const lock = !desbloqueado(b.id, s.id, i), k = conocidas(b.id, s.id, nv.k);
+  const w = document.createElement("div"); w.className = "niveles";
+  const nc = `var(--${nv.k})`;
+  w.innerHTML =
+    `<div class="nvwrap"><button class="nvar" ${i === 0 ? "disabled" : ""} aria-label="Nivel anterior">‹</button>` +
+    `<div class="nvcard${lock ? " bloq" : ""}" style="--nc:${nc}"><div class="circ">${nv.ico}</div><div class="nn">${nv.n}${tieneMedalla(b.id, s.id, nv.k) ? " 🏅" : ""}</div>` +
+    `<div class="md">${nv.txt}</div><div class="ll">Llevas <b>${k}</b> de ${N}</div><div class="bar"><div style="width:${N ? k / N * 100 : 0}%"></div></div>` +
+    (lock ? `<div class="cad">🔒⛓<small>Consigue ${NIVELES[i - 1].n} al completo (${N} de ${N})</small></div>` : "") + `</div>` +
+    `<button class="nvar" ${i === 2 ? "disabled" : ""} aria-label="Nivel siguiente">›</button></div>` +
+    `<div class="dots">${NIVELES.map((_, j) => `<i class="${j === i ? "on" : ""}"></i>`).join("")}</div>` +
+    `<button class="btn" ${lock || !N ? "disabled" : ""}>${lock ? "Bloqueado" : "Empezar"}</button>`;
+  const cambia = d => { UI.exam.nv[key] = Math.min(2, Math.max(0, i + d)); pintarExam(); };
+  const [ant, sig] = w.querySelectorAll(".nvar");
+  ant.onclick = () => cambia(-1); sig.onclick = () => cambia(1);
+  let x0 = null;
+  w.querySelector(".nvwrap").addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+  w.querySelector(".nvwrap").addEventListener("touchend", e => {
+    if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 40) cambia(dx < 0 ? 1 : -1);
+  });
+  w.querySelector(".btn").onclick = () => iniciarExamen(b.id, s.id, i);
+  return w;
+}
+
+/* ---------- Juego ---------- */
+let G = null;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+/* Normaliza para comparar: sin mayúsculas, sin tildes, sin espacios ni signos */
+const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+  .replace(/[^a-z0-9぀-ヿ一-鿿]/g, "");
+const colapsa = s => s.replace(/([aeiou])\1+/g, "$1");           // tolera vocales largas mal escritas
+/* Respuestas válidas de una carta según la dirección: romaji (jp→es: español) */
+function respuestas(c, dir) {
+  if (dir === "es-jp") return [plano(c.lectura).replace(/ \/ /g, " ")];
+  const t = c.es.replace(/\(.*?\)/g, " ");
+  return (esMulti(c) ? [t.replace(/\n/g, " ")] : t.split(/\s*\/\s*/)).map(x => x.trim()).filter(Boolean);
+}
+const igual = (a, b) => { const x = norm(a), y = norm(b); return !!x && (x === y || colapsa(x) === colapsa(y)); };
+
+function iniciarExamen(bid, sid, i) {
+  const cartas = cartasDe(bid, sid); if (!cartas.length) return;
+  let modo = NIVELES[i].modo, sinPista = false;
+  if (modo === "hablar" && !SR) { modo = "escribir"; sinPista = true; }
+  empezarJuego({ tipo: "examen", bid, sid, i, modo, sinPista, cartas });
+}
+function iniciarRepaso() {
+  const cartas = fallosVivos(); if (!cartas.length) return;
+  empezarJuego({ tipo: "repasar", modo: "elegir", cartas });
+}
+function empezarJuego(o) {
+  G = { ...o, dir: AJ.dir, cola: barajar([...o.cartas]), p: 0, aciertos: 0, fallos: [], medalla: false };
+  vista = "game"; render(); pregunta();
+}
+
+function nivelColor() { return G.tipo === "repasar" ? "var(--accent)" : `var(--${NIVELES[G.i].k})`; }
+function pregunta() {
+  const c = G.cola[G.p];
+  G.c = c; G.fallo = false; G.hechas = 0; G.intentos = []; G.pistas = new Set(); G.resuelta = false; G.modoQ = G.modo;
+  const v = $("#vGame"), N = G.cola.length;
+  const q = G.dir === "es-jp"
+    ? `<div class="q">${esc(c.es)}</div>${c.nota ? `<div class="qn">${esc(c.nota)}</div>` : ""}`
+    : `<div class="q jq jpfont">${esc(plano(c.jp))}</div><div class="qr">${esc(plano(c.lectura))}</div>`;
+  v.innerHTML =
+    `<div class="gmeta"><span class="gbadge" style="--nc:${nivelColor()}"><i></i>${G.tipo === "repasar" ? "Repasar fallos" : NIVELES[G.i].n}</span><span>${G.p + 1} / ${N}</span></div>` +
+    `<div class="bar"><div style="width:${G.p / N * 100}%"></div></div>` +
+    `<div class="pregunta">${q}</div><div id="zona"></div><div id="msg"></div>` +
+    `<button class="btn ghost abandonar" id="abandonar">Abandonar</button>`;
+  $("#abandonar").onclick = confirmarAbandono;
+  if (G.modo === "elegir") zonaElegir(); else if (G.modo === "escribir") zonaEscribir(); else zonaHablar();
+  scrollTo(0, 0);
+}
+
+function marcarFallo() {
+  if (G.fallo) return;
+  G.fallo = true; G.fallos.push(G.c);
+  if (G.tipo === "examen") { delete P.k[NIVELES[G.i].k][G.c.h]; P.f[G.c.h] = 1; guardarLocal(); }
+}
+function resolver(txtOk) {
+  if (G.resuelta) return; G.resuelta = true;
+  if (!G.fallo) {
+    G.aciertos++;
+    if (G.tipo === "examen") {
+      P.k[NIVELES[G.i].k][G.c.h] = 1;
+      const mk = `${G.bid}|${G.sid}|${NIVELES[G.i].k}`;
+      if (!P.m[mk] && conocidas(G.bid, G.sid, NIVELES[G.i].k) === cartasDe(G.bid, G.sid).length) { P.m[mk] = 1; G.medalla = true; }
+    } else delete P.f[G.c.h];
+    guardarLocal();
+  }
+  $("#msg").innerHTML = `<div class="okmsg">✓ ${esc(txtOk || "")}</div>`;
+  setTimeout(() => { G.p++; if (G.p >= G.cola.length) { vista = "end"; render(); } else pregunta(); }, 850);
+}
+
+/* --- Cobre / repasar: elegir --- */
+function zonaElegir() {
+  const c = G.c, otras = cartasDe(c.bloque, c.sub).filter(x => x.id !== c.id);
+  const vistos = new Set([G.dir === "es-jp" ? c.jp : c.es]);
+  const opts = [c];
+  barajar(otras).forEach(x => {
+    const t = G.dir === "es-jp" ? x.jp : x.es;
+    if (opts.length < 4 && !vistos.has(t)) { vistos.add(t); opts.push(x); }
+  });
+  const z = $("#zona"); z.className = "opts";
+  barajar(opts).forEach(x => {
+    const b = document.createElement("button"); b.className = "opt";
+    b.innerHTML = G.dir === "es-jp" ? `<span class="jpfont">${esc(plano(x.jp))}</span><small>${esc(plano(x.lectura))}</small>` : esc(plano(x.es));
+    b.onclick = () => {
+      if (G.resuelta) return;
+      if (x.id === c.id) { b.classList.add("good"); resolver(); }
+      else { b.classList.add("bad"); marcarFallo(); }
+    };
+    z.appendChild(b);
+  });
+}
+
+/* --- Plata: escribir --- */
+function pintarSlots() {
+  const vis = G.resp; let k = 0, h = "";
+  [...vis].forEach(ch => {
+    if (/[\p{L}\p{N}]/u.test(ch)) { const on = G.pistas.has(k) || G.resuelta;
+      h += `<span class="sl${G.resuelta ? " ok" : on ? " pista" : ""}">${on ? esc(ch) : "&nbsp;"}</span>`; k++; }
+    else if (ch === " ") h += `<span class="sl gap"></span>`;
+    else h += `<span class="sl gap">${esc(ch)}</span>`;
+  });
+  $("#slots").innerHTML = h;
+}
+function zonaEscribir() {
+  const c = G.c, rs = respuestas(c, G.dir);
+  G.resp = rs[0]; G.validas = rs;
+  const z = $("#zona"); z.className = "";
+  z.innerHTML = `<div class="slots" id="slots"></div>` +
+    `<div class="escr"><input id="inp" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ` +
+    `placeholder="${G.dir === "es-jp" ? "Romaji…" : "En español…"}"><button class="btn" id="ok">OK</button></div>` +
+    (G.sinPista ? "" : `<button class="pistab" id="pista">💡 Pista</button>`) + `<div class="errs" id="errs"></div>`;
+  pintarSlots();
+  const inp = $("#inp");
+  inp.oninput = () => { const p = inp.selectionStart; inp.value = inp.value.toLocaleUpperCase("es"); inp.setSelectionRange(p, p); };
+  const comprobar = () => {
+    const t = inp.value.trim(); if (!t || G.resuelta) return;
+    if (G.validas.some(r => igual(r, t))) { G.resuelta0 = true; resolverEscr(); }
+    else { marcarFallo(); G.intentos.push(t);
+      $("#errs").innerHTML = G.intentos.map(x => `<span class="err1">${esc(x)}</span>`).join(""); inp.value = ""; inp.focus(); }
+  };
+  $("#ok").onclick = comprobar;
+  inp.onkeydown = e => { if (e.key === "Enter") comprobar(); };
+  const pb = $("#pista");
+  if (pb) pb.onclick = () => {
+    if (G.resuelta) return;
+    const idx = []; let k = 0;
+    [...G.resp].forEach(ch => { if (/[\p{L}\p{N}]/u.test(ch)) { if (!G.pistas.has(k)) idx.push(k); k++; } });
+    if (!idx.length) return;
+    const n = k <= 4 ? 1 : 2;
+    barajar(idx).slice(0, n).forEach(i => G.pistas.add(i));
+    marcarFallo(); pintarSlots();
+    if (G.pistas.size >= k - 0 && idx.length <= n) pb.disabled = true;
+    inp.focus();
+  };
+  if (!matchMedia("(pointer:coarse)").matches) inp.focus();
+}
+function resolverEscr() { pintarSlots(); G.resuelta = false; resolver(G.resp); G.resuelta = true; pintarSlots(); }
+
+/* --- Oro: hablar --- */
+function zonaHablar() {
+  const z = $("#zona"); z.className = "";
+  z.innerHTML = `<button class="mic" id="mic">🎤 Pulsa y habla</button><div class="vozres" id="voz"></div><div class="errs" id="errs"></div>` +
+    `<button class="pistab" id="aEscribir">Prefiero escribirla</button>`;
+  $("#mic").onclick = escuchar;
+  $("#aEscribir").onclick = () => { G.modo = "escribir"; G.sinPista = true; zonaEscribir(); };
+}
+function escuchar() {
+  if (G.resuelta) return;
+  const r = new SR(), mic = $("#mic");
+  r.lang = G.dir === "es-jp" ? "ja-JP" : "es-ES"; r.maxAlternatives = 5; r.interimResults = false;
+  mic.classList.add("esc"); mic.textContent = "🎤 Te escucho…";
+  const fin = () => { mic.classList.remove("esc"); mic.textContent = "🎤 Pulsa y habla"; };
+  r.onresult = e => {
+    const alts = [...e.results[0]].map(a => a.transcript);
+    const c = G.c;
+    const validas = G.dir === "es-jp" ? [plano(c.jp).replace(/ \/ /g, "")] : respuestas(c, "jp-es");
+    if (alts.some(a => validas.some(v => igual(v, a)))) {
+      const z = $("#voz"); z.textContent = "“" + alts[0] + "”";
+      resolver(G.dir === "es-jp" ? plano(c.jp) : validas[0]);
+    } else {
+      marcarFallo(); G.intentos.push(alts[0] || "…");
+      $("#errs").innerHTML = G.intentos.map(x => `<span class="err1">${esc(x)}</span>`).join("");
+      $("#voz").textContent = "No coincide. Inténtalo otra vez.";
+    }
+  };
+  r.onerror = e => { fin(); $("#voz").textContent = e.error === "not-allowed" ? "Permite el micrófono en el navegador." : "No te he oído. Inténtalo otra vez."; };
+  r.onend = fin;
+  try { r.start(); } catch (e) { fin(); }
+}
+
+/* --- Abandonar --- */
+function confirmarAbandono() {
+  $("#modalTxt").textContent = "¿Abandonar el examen? Perderás el progreso de esta partida.";
+  $("#modal").classList.remove("hidden");
+}
+$("#mNo").onclick = () => $("#modal").classList.add("hidden");
+$("#mSi").onclick = () => { $("#modal").classList.add("hidden"); G.resuelta = true; vista = G.tipo === "repasar" ? "learn" : "exam"; render(); };
+
+/* --- Resultado --- */
+function pintarFin() {
+  if (G.tipo === "examen") UI.exam.nv[G.bid + "|" + G.sid] = nivelPorDefecto(G.bid, G.sid);
+  const N = G.cola.length, bien = G.aciertos, mal = G.fallos.length;
+  const rep = G.tipo === "repasar";
+  let h = G.medalla ? `<div class="premio">🏅</div><h2 style="text-align:center;margin:0 0 4px">¡Medalla de ${NIVELES[G.i].n} conseguida!</h2>` : `<h2 style="margin:4px 0">${rep ? "Repaso terminado" : "Partida terminada"}</h2>`;
+  h += `<div class="stats"><div class="stat"><b style="color:var(--ok)">${bien}</b>a la primera</div><div class="stat"><b style="color:var(--fail)">${mal}</b>con fallos</div></div>`;
+  if (!rep) { const k = conocidas(G.bid, G.sid, NIVELES[G.i].k); h += `<div class="panel center"><b>Llevas ${k} de ${cartasDe(G.bid, G.sid).length}</b> en ${NIVELES[G.i].n}</div>`; }
+  if (mal) h += `<div class="panel" style="margin-top:12px"><strong>Para repasar:</strong><ul class="fails">` +
+    G.fallos.map(c => `<li>${esc(plano(c.jp))} · ${esc(plano(c.lectura))} · ${esc(plano(c.es))}</li>`).join("") + `</ul></div>`;
+  h += `<div class="actions"><button class="btn" id="otra">${rep ? "Seguir repasando" : "Repetir"}</button><button class="btn ghost" id="volv">Volver</button></div>`;
+  $("#vEnd").innerHTML = h;
+  $("#otra").onclick = () => rep ? (fallosVivos().length ? iniciarRepaso() : ir("learn")) : iniciarExamen(G.bid, G.sid, G.i);
+  $("#otra").disabled = rep && !fallosVivos().length;
+  $("#volv").onclick = () => ir(rep ? "learn" : "exam");
+}
 
 /* ---------- Recursos extra ---------- */
 RECURSOS.forEach(r => {
   const b = document.createElement("button");
-  b.className = "recurso";
-  b.innerHTML = `<span>${esc(r.nombre)}</span>`;
-  b.onclick = () => abrirRecurso(r);
-  const fila = document.createElement("div");
-  fila.className = "recurso-fila";
+  b.className = "recurso"; b.innerHTML = `<span>${esc(r.nombre)}</span>`; b.onclick = () => abrirRecurso(r);
+  const fila = document.createElement("div"); fila.className = "recurso-fila";
   const a = document.createElement("a");
-  a.className = "abrir-nueva";
-  a.href = r.url; a.target = "_blank"; a.rel = "noopener";
-  a.setAttribute("aria-label", "Abrir " + r.nombre + " en una pestaña nueva");
-  a.textContent = "Abrir en pestaña nueva ↗";
-  fila.append(b, a);
-  $("#resBtns").appendChild(fila);
+  a.className = "abrir-nueva"; a.href = r.url; a.target = "_blank"; a.rel = "noopener";
+  a.setAttribute("aria-label", "Abrir " + r.nombre + " en una pestaña nueva"); a.textContent = "Abrir en pestaña nueva ↗";
+  fila.append(b, a); $("#resBtns").appendChild(fila);
 });
 function abrirRecurso(r) {
-  $("#resTitulo").textContent = r.nombre;
-  $("#resAbrir").href = r.url;
-  $("#resFrame").src = r.embed || r.url;
-  $("#resLista").classList.add("hidden");
-  $("#resVisor").classList.remove("hidden");
-  document.querySelector(".main").classList.add("ancho");
-  scrollTo(0, 0);
+  $("#resTitulo").textContent = r.nombre; $("#resAbrir").href = r.url; $("#resFrame").src = r.embed || r.url;
+  $("#resLista").classList.add("hidden"); $("#resVisor").classList.remove("hidden"); $("#main").classList.add("ancho"); scrollTo(0, 0);
 }
 function cerrarRecurso() {
-  $("#resFrame").src = "about:blank";
-  $("#resVisor").classList.add("hidden");
-  $("#resLista").classList.remove("hidden");
-  document.querySelector(".main").classList.remove("ancho");
+  $("#resFrame").src = "about:blank"; $("#resVisor").classList.add("hidden"); $("#resLista").classList.remove("hidden"); $("#main").classList.remove("ancho");
 }
 $("#resSalir").onclick = cerrarRecurso;
 
-/* ---------- Imprimir recursos: genera tablas con TODO el contenido y abre la impresión (Guardar como PDF) ---------- */
+/* ---------- Imprimir ---------- */
 function htmlRecursos() {
   const celdas = t => lineas(t).map(esc).join("<br>");
   const hoy = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
@@ -1001,7 +1181,7 @@ function htmlRecursos() {
   BLOQUES.forEach((b, i) => {
     h += `<section class="${i ? "nueva" : ""}"><h2>${esc(b.ro ? etqJp(b) : b.nombre)}</h2>`;
     b.subbloques.forEach(s => {
-      const cartas = todas.filter(c => c.bloque === b.id && c.sub === s.id);
+      const cartas = cartasDe(b.id, s.id);
       h += `<table class="${cartas.length <= 12 ? "corta" : ""}"><caption>${esc(etqJp(s))} (${cartas.length})</caption>` +
            `<thead><tr><th>Japonés</th><th>Romaji</th><th>Español</th></tr></thead><tbody>` +
            cartas.map(c => `<tr><td class="j">${celdas(c.jp)}</td><td class="r">${celdas(c.lectura)}</td>` +
@@ -1012,286 +1192,44 @@ function htmlRecursos() {
   });
   return h;
 }
-function imprimir() {
-  $("#printArea").innerHTML = htmlRecursos();
-  setTimeout(() => print(), 50);
-}
+function imprimir() { $("#printArea").innerHTML = htmlRecursos(); setTimeout(() => print(), 50); }
 addEventListener("afterprint", () => { $("#printArea").innerHTML = ""; });
-
-/* ---------- Inicio de flashcards ---------- */
-function pintarFlashHome() {
-  const sel = seleccion();
-  $("#flashBloque").textContent = "Bloque: " + bloqueActual().nombre;
-  $("#flashCount").textContent = sel.length;
-  $("#empezar").disabled = sel.length === 0;
-}
-
-/* ---------- Dirección de las flashcards: un clic la da la vuelta ---------- */
-let dirV = "es-jp";
-const DIR_TXT = { "es-jp": "Español → Japonés", "jp-es": "Japonés → Español" };
-$("#dirBtn").onclick = () => {
-  const b = $("#dirBtn");
-  b.classList.remove("giro"); void b.offsetWidth; b.classList.add("giro");   // media vuelta
-  dirV = dirV === "es-jp" ? "jp-es" : "es-jp";
-  setTimeout(() => { $("#dirTxt").textContent = DIR_TXT[dirV]; }, 150);      // el texto cambia a mitad del giro
-};
-
-/* ---------- Construcción del mazo (siempre aleatorio) ---------- */
-const construirMazo = lista => barajar([...lista]);
-
-/* ---------- Sesión ---------- */
-function empezar(lista) {
-  deck = construirMazo(lista).map(c => ({ ...c, dir: dirV }));
-  idx = 0; ok = []; fail = []; animando = false;
-  modo = "study"; render(); pintarCarta();
-}
-
-function pintarCarta() {
-  const c = deck[idx];
-  girada = false; $("#card").classList.remove("flipped");
-  $("#posicion").textContent = `${idx + 1} / ${deck.length}`;
-  $("#barra").style.width = (idx / deck.length * 100) + "%";
-
-  const tag = `<span class="tag">${esc(c.subNombre)}</span>`;
-  const nt  = c.nota ? `<div class="note">${esc(c.nota)}</div>` : "";
-  let ladoJP;
-  if (esMulti(c)) {
-    const jp = lineas(c.jp), ro = lineas(c.lectura);
-    ladoJP = `<div class="rows">` + jp.map((t, i) =>
-      `<div class="row"><span class="big sm">${esc(t)}</span><span class="read">${esc(ro[i] || "")}</span></div>`
-    ).join("") + `</div>`;
-  } else {
-    const f = tamJP(c);
-    ladoJP = `<div class="big" style="font-size:calc(${f}*var(--k,1))">${esc(c.jp)}</div>` +
-             `<div class="read" style="font-size:calc(${f}*var(--k,1))">${esc(c.lectura || "⚠ falta romaji")}</div>`;
-  }
-  const ladoES = esMulti(c)
-    ? `<div class="big es multi">${esc(c.es)}</div>`
-    : `<div class="big es" style="font-size:calc(${tamES(c)}*var(--k,1))">${esc(c.es)}</div>`;
-
-  const cara = cuerpo => tag + `<div class="fc">${cuerpo}</div>`;
-  if (c.dir === "jp-es") {
-    $("#front").innerHTML = cara(ladoJP);
-    $("#back").innerHTML  = cara(ladoES + nt);
-  } else {
-    $("#front").innerHTML = cara(ladoES);
-    $("#back").innerHTML  = cara(ladoJP + nt);
-  }
-  ajustarCarta();
-  actualizarBotones();
-}
-
-/* Reduce el texto de cada cara hasta que quepa entera (según el tamaño de pantalla) */
-function ajustarCarta() {
-  ["#front", "#back"].forEach(sel => {
-    const face = $(sel), fc = face.querySelector(".fc");
-    if (!fc) return;
-    face.style.setProperty("--k", 1);
-    const cs = getComputedStyle(face);
-    const hmax = face.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    const wmax = face.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    let k = 1;
-    while ((fc.offsetHeight > hmax || fc.scrollWidth > wmax + 1) && k > 0.4) {
-      k = Math.round((k - 0.05) * 100) / 100;
-      face.style.setProperty("--k", k);
-    }
-  });
-}
-addEventListener("resize", () => { if (modo === "study") ajustarCarta(); });
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (modo === "study") ajustarCarta(); });
-
-const TOUCH = matchMedia("(pointer: coarse)").matches;   // true en móvil/tablet
-if (TOUCH) $("#hint").textContent = "Toca para girar · Desliza → la sabía · ← fallé";
-
-function actualizarBotones() {
-  // En móvil no se puede pasar sin girar la tarjeta
-  const bloquear = TOUCH && !girada;
-  $("#btnOk").disabled = bloquear;
-  $("#btnFail").disabled = bloquear;
-}
-
-function avisarGirar() {
-  const sc = $("#scene"), h = $("#hint");
-  sc.classList.remove("shake"); void sc.offsetWidth; sc.classList.add("shake");
-  h.classList.add("warn");
-  setTimeout(() => { sc.classList.remove("shake"); h.classList.remove("warn"); }, 600);
-}
-
-const girar = () => {
-  if (animando) return;
-  girada = !girada;
-  $("#card").classList.toggle("flipped", girada);
-  actualizarBotones();
-};
-
-function responder(acierto, instantaneo = false) {
-  if (animando || modo !== "study") return;
-  if (TOUCH && !girada) { avisarGirar(); return; }
-  const c = deck[idx];
-  (acierto ? ok : fail).push(c);
-  idx++;
-
-  if (idx >= deck.length) return terminar();
-
-  if (instantaneo) {
-    // la tarjeta ya salió volando: cambiamos todo sin animar el giro
-    const card = $("#card");
-    card.style.transition = "none";
-    pintarCarta();
-    void card.offsetWidth;
-    card.style.transition = "";
-  } else if (girada) {
-    // 1) giramos la tarjeta de vuelta con el texto antiguo todavía puesto
-    animando = true;
-    girada = false;
-    $("#card").classList.remove("flipped");
-    actualizarBotones();
-    // 2) cuando termina el giro, cambiamos el texto a la nueva tarjeta
-    setTimeout(() => {
-      animando = false;
-      if (modo === "study") pintarCarta();
-    }, GIRO_MS);
-  } else {
-    pintarCarta();
-  }
-}
-
-function terminar() {
-  const unicas = lista => [...new Map(lista.map(c => [c.id, c])).values()];
-  const falladas = unicas(fail), acertadas = unicas(ok);
-  const total = ok.length + fail.length;
-  const fila = c => `<li>${esc(plano(c.jp))} (${esc(plano(c.lectura))}) — ${esc(plano(c.es))}</li>`;
-  $("#sOk").textContent = ok.length;
-  $("#sFail").textContent = fail.length;
-  $("#sPct").textContent = (total ? Math.round(ok.length / total * 100) : 0) + "%";
-  $("#failsBox").classList.toggle("hidden", falladas.length === 0);
-  $("#okBox").classList.toggle("hidden", acertadas.length === 0);
-  $("#repetirFallos").classList.toggle("hidden", falladas.length === 0);
-  $("#failsList").innerHTML = falladas.map(fila).join("");
-  $("#okList").innerHTML = acertadas.map(fila).join("");
-  modo = "end"; render();
-}
-
-/* ---------- Eventos ---------- */
-$("#mLearn").onclick = () => { modo = "learn"; cerrarMenu(); render(); };
-$("#mFlash").onclick = () => { modo = "flash"; cerrarMenu(); render(); };
-$("#mRes").onclick = () => { modo = "res"; cerrarMenu(); render(); };
-$("#mPrint").onclick = () => { modo = "doc"; cerrarMenu(); render(); };
+$("#docSalir").onclick = () => ir("learn");
 $("#docPrint").onclick = imprimir;
-$("#docSalir").onclick = () => { modo = "flash"; render(); };
-$("#irRepasar").onclick = () => { modo = "flash"; render(); };
-$("#empezar").onclick = () => { cerrarMenu(); empezar(seleccion()); };
 
-/* ---------- Gestos: derecha = la sabía, izquierda = fallé ---------- */
-const scene = $("#scene");
-let sx = 0, sy = 0, dx = 0, arrastrando = false, movido = false, ignorarClick = false;
-const UMBRAL = 80;
-
-scene.onclick = () => { if (ignorarClick) return; girar(); };
-
-scene.addEventListener("touchstart", e => {
-  if (animando || modo !== "study") return;
-  const t = e.touches[0];
-  sx = t.clientX; sy = t.clientY; dx = 0;
-  arrastrando = true; movido = false;
-  scene.style.transition = "none";
-}, { passive: true });
-
-scene.addEventListener("touchmove", e => {
-  if (!arrastrando) return;
-  const t = e.touches[0];
-  dx = t.clientX - sx;
-  const dy = t.clientY - sy;
-  if (!movido && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 10) { arrastrando = false; return; }
-  if (Math.abs(dx) > 10) movido = true;
-  const mover = girada ? dx : dx * 0.25;      // si no está girada, resiste
-  scene.style.transform = `translateX(${mover}px) rotate(${mover / 25}deg)`;
-  scene.dataset.dir = girada && Math.abs(dx) > UMBRAL ? (dx > 0 ? "ok" : "fail") : "";
-}, { passive: true });
-
-scene.addEventListener("touchend", () => {
-  if (!arrastrando) return;
-  arrastrando = false;
-  scene.style.transition = "";
-  scene.dataset.dir = "";
-  if (!movido) return;                          // fue un toque normal: lo gestiona el click
-  ignorarClick = true; setTimeout(() => ignorarClick = false, 350);
-
-  if (!girada) { scene.style.transform = ""; avisarGirar(); return; }
-  if (Math.abs(dx) < UMBRAL) { scene.style.transform = ""; return; }
-
-  // Soltó pasado el umbral: la tarjeta sale volando y pasamos a la siguiente
-  const acierto = dx > 0;
-  animando = true;
-  scene.style.transition = "transform .22s, opacity .22s";
-  scene.style.transform = `translateX(${acierto ? 120 : -120}%) rotate(${acierto ? 18 : -18}deg)`;
-  scene.style.opacity = "0";
-  setTimeout(() => {
-    animando = false;
-    scene.style.transition = "none";
-    scene.style.transform = "";
-    responder(acierto, true);
-    void scene.offsetWidth;
-    scene.style.transition = "opacity .2s";
-    scene.style.opacity = "1";
-    setTimeout(() => scene.style.transition = "", 250);
-  }, 220);
-});
-
-$("#btnOk").onclick = () => responder(true);
-$("#btnFail").onclick = () => responder(false);
-$("#salir").onclick = () => { animando = false; modo = "flash"; render(); };
-$("#volver").onclick = () => { modo = "flash"; render(); };
-$("#repetirFallos").onclick = () => empezar([...new Map(fail.map(c => [c.id, c])).values()]);
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && modo === "doc") { modo = "flash"; return render(); }
-  if (e.key === "Escape" && modo === "res" && !$("#resVisor").classList.contains("hidden")) return cerrarRecurso();
-  if (modo !== "study") return;
-  if (e.code === "Space") { e.preventDefault(); girar(); }
-  if (e.key === "1" || e.key === "ArrowLeft") responder(false);
-  if (e.key === "2" || e.key === "ArrowRight") responder(true);
-});
-
-/* ---------- Cuenta (opcional): entrar con Google y guardar las preferencias en Firebase ----------
-   Sin iniciar sesión la web funciona igual. Para activarla, pega abajo los datos de tu proyecto
-   (Firebase > Configuración del proyecto > Tus apps > Configuración). Mientras estén vacíos,
-   el botón de cuenta no aparece. Solo se guardan preferencias (modo, dirección, bloque, ocultar). */
+/* ==========================================================================
+   CUENTA (opcional) · Firebase: entrar con Google, guardar preferencias y progreso, ranking anónimo
+   Mientras FIREBASE_CONFIG esté vacío, no se muestra el botón de entrar.
+   ========================================================================== */
 const FIREBASE_CONFIG = {
   apiKey: "",
   authDomain: "",
   projectId: "",
   appId: ""
 };
-const FB = { user: null, cargado: false, ultimo: "", error: "" };
-const cuentaBtn = $("#cuentaBtn"), cuentaPanel = $("#cuentaPanel");
-
-const getPrefs = () => ({ tema: document.documentElement.dataset.theme, dir: dirV, bloque: cfg.bloque, ocultar: ocultarV });
-function aplicarPrefs(p) {
-  if (!p) return;
-  if (["dark", "light"].includes(p.tema)) aplicarTema(p.tema);
-  if (DIR_TXT[p.dir]) { dirV = p.dir; $("#dirTxt").textContent = DIR_TXT[dirV]; }
-  if (BLOQUES.some(b => b.id === p.bloque)) cfg.bloque = p.bloque;
-  if (["none", "es", "jp"].includes(p.ocultar)) {
-    ocultarV = p.ocultar;
-    document.querySelectorAll("#ocultarSeg button").forEach(x => x.classList.toggle("on", x.dataset.v === ocultarV));
-  }
-  if (modo === "flash" || modo === "learn") refrescar();
-}
+const FB = { user: null, cargado: false, ultimo: "", ultimoRk: "", error: "", id: null, activo: !!FIREBASE_CONFIG.apiKey, listo: false };
 
 function pintarCuenta() {
-  const u = FB.user;
-  cuentaBtn.classList.toggle("on", !!u);
-  cuentaBtn.textContent = u ? ((u.displayName || u.email || "?").trim()[0] || "?").toUpperCase() : "👤";
-  const err = FB.error ? `<p class="err">${esc(FB.error)}</p>` : "";
-  cuentaPanel.innerHTML = u
-    ? `<div class="quien">${esc(u.displayName || "Sesión iniciada")}</div><div class="mail">${esc(u.email || "")}</div>` +
-      `<p>Tus preferencias se guardan solas y las verás en cualquier dispositivo.</p>${err}` +
-      `<button class="btn ghost" id="salirCuenta">Cerrar sesión</button>`
-    : `<p>Entra para guardar tus preferencias (modo claro/oscuro, dirección de las tarjetas y bloque elegido) y verlas en cualquier dispositivo.</p>${err}` +
-      `<button class="btn" id="entrarCuenta">Entrar con Google</button>`;
-  const e = $("#entrarCuenta"), s = $("#salirCuenta");
-  if (e) e.onclick = entrar;
-  if (s) s.onclick = async () => { cuentaPanel.classList.add("hidden"); await FB.A.signOut(FB.auth); };
+  const a = $("#acct"), u = FB.user;
+  if (u) {
+    const ini = ((u.displayName || u.email || "?").trim()[0] || "?").toUpperCase();
+    a.innerHTML =
+      `<div class="avatar">${u.photoURL ? `<img src="${esc(u.photoURL)}" alt="" referrerpolicy="no-referrer">` : esc(ini)}</div>` +
+      `<div class="nom">${esc(u.displayName || "Sesión iniciada")}</div>` +
+      `<div class="ap"><input id="apodo" maxlength="20" placeholder="Apodo (opcional)" value="${esc(AJ.apodo)}"></div>` +
+      `<div class="idl">${FB.id ? "ID: " + FB.id : "ID: …"}</div>` +
+      (FB.error ? `<div class="err">${esc(FB.error)}</div>` : "") +
+      `<button class="mini" id="salirCuenta">Cerrar sesión</button>`;
+    $("#apodo").onchange = e => { AJ.apodo = e.target.value.trim().slice(0, 20); ls.set("jp2-apodo", AJ.apodo); };
+    $("#salirCuenta").onclick = () => FB.A.signOut(FB.auth);
+  } else {
+    a.innerHTML =
+      `<div class="avatar">👤</div><div class="nom">Invitado</div>` +
+      `<p class="nota">${FB.activo ? "Entra para guardar tu progreso y verlo en cualquier dispositivo. Es opcional." : "El inicio de sesión aún no está activado. Tu progreso se guarda en este dispositivo."}</p>` +
+      (FB.error ? `<div class="err">${esc(FB.error)}</div>` : "") +
+      `<button class="btn" id="entrarCuenta" ${FB.activo && FB.listo ? "" : "disabled"}>Entrar con Google</button>`;
+    $("#entrarCuenta").onclick = entrar;
+  }
 }
 
 async function entrar() {
@@ -1312,13 +1250,52 @@ async function entrar() {
   }
 }
 
-async function guardarPrefs() {
+/* Documento de la nube: preferencias + progreso (palabras como códigos cortos) */
+function docNube() {
+  const prog = {}; NIVELES.forEach(n => prog[n.k] = Object.keys(P.k[n.k]).filter(h => porHash[h]));
+  return { tema: AJ.tema, dir: AJ.dir, ocultar: ocultarV, color: AJ.color || "", apodo: AJ.apodo,
+           prog, med: Object.keys(P.m), fal: Object.keys(P.f).filter(h => porHash[h]), id: FB.id || null };
+}
+function mezclarNube(d) {
+  if (!d) return;
+  if (["dark", "light"].includes(d.tema)) aplicarTema(d.tema);
+  if (DIR_TXT[d.dir]) { AJ.dir = d.dir; ls.set("jp2-dir", AJ.dir); }
+  if (["none", "es", "jp"].includes(d.ocultar)) { ocultarV = d.ocultar; document.querySelectorAll("#ocultarSeg button").forEach(x => x.classList.toggle("on", x.dataset.v === ocultarV)); }
+  if (typeof d.color === "string") aplicarColor(d.color || null);
+  if (typeof d.apodo === "string") { AJ.apodo = d.apodo; ls.set("jp2-apodo", AJ.apodo); }
+  const p = d.prog || {};
+  NIVELES.forEach(n => (p[n.k] || []).forEach(h => { if (porHash[h]) P.k[n.k][h] = 1; }));
+  (d.med || []).forEach(m => P.m[m] = 1);
+  (d.fal || []).forEach(h => { if (porHash[h]) P.f[h] = 1; });
+  if (Number.isInteger(d.id)) FB.id = d.id;
+  guardarLocal();
+}
+
+async function reclamarId() {
+  const probados = new Set();
+  for (let t = 0; t < 80 && probados.size < 999; t++) {
+    let n; do { n = 1 + Math.floor(Math.random() * 999); } while (probados.has(n));
+    probados.add(n);
+    try { await FB.F.setDoc(FB.F.doc(FB.db, "ids", String(n)), { uid: FB.user.uid }); return n; }
+    catch (e) { if (e.code !== "permission-denied") throw e; }          // ya ocupado: se prueba otro
+  }
+  throw new Error("sin ids");
+}
+
+async function guardarNube() {
   if (!FB.user || !FB.cargado) return;
-  const p = getPrefs(), s = JSON.stringify(p);
-  if (s === FB.ultimo) return;
-  FB.ultimo = s;
-  try { await FB.F.setDoc(FB.F.doc(FB.db, "usuarios", FB.user.uid), { ...p, actualizado: FB.F.serverTimestamp() }); }
-  catch (e) { FB.ultimo = ""; FB.error = "No se pudieron guardar las preferencias."; pintarCuenta(); }
+  const d = docNube(), s = JSON.stringify(d);
+  if (s !== FB.ultimo) {
+    FB.ultimo = s;
+    try { await FB.F.setDoc(FB.F.doc(FB.db, "usuarios", FB.user.uid), { ...d, actualizado: FB.F.serverTimestamp() }); }
+    catch (e) { FB.ultimo = ""; FB.error = "No se pudo guardar tu progreso."; pintarCuenta(); return; }
+  }
+  const pt = puntos();
+  if (FB.id && String(pt) !== FB.ultimoRk) {
+    FB.ultimoRk = String(pt);
+    try { await FB.F.setDoc(FB.F.doc(FB.db, "ranking", String(FB.id)), { puntos: pt, actualizado: FB.F.serverTimestamp() }); }
+    catch (e) { FB.ultimoRk = ""; }
+  }
 }
 
 async function iniciarFirebase() {
@@ -1328,32 +1305,56 @@ async function iniciarFirebase() {
     FB.A = auth; FB.F = fs;
     FB.auth = auth.getAuth(app.initializeApp(FIREBASE_CONFIG));
     FB.db = fs.getFirestore(FB.auth.app);
-  } catch (e) { return; }            // sin conexión: la web sigue sin cuenta
-  pintarCuenta();
+  } catch (e) { return; }
+  FB.listo = true; pintarCuenta();
   FB.A.onAuthStateChanged(FB.auth, async u => {
-    FB.user = u; FB.cargado = false; FB.error = "";
+    FB.user = u; FB.cargado = false; FB.error = ""; FB.id = null; FB.ultimo = ""; FB.ultimoRk = "";
     pintarCuenta();
-    if (!u) return;
+    if (!u) { render(); return; }
     try {
       const snap = await FB.F.getDoc(FB.F.doc(FB.db, "usuarios", u.uid));
-      if (snap.exists()) aplicarPrefs(snap.data());
-      FB.ultimo = snap.exists() ? JSON.stringify(getPrefs()) : "";
+      if (snap.exists()) mezclarNube(snap.data());
+      if (!FB.id) FB.id = await reclamarId();
       FB.cargado = true;
-      if (!snap.exists()) guardarPrefs();
-    } catch (e) { FB.error = "No se pudieron cargar tus preferencias."; pintarCuenta(); }
+      await guardarNube();
+    } catch (e) { FB.error = "No se pudieron cargar tus datos."; }
+    pintarCuenta(); render();
   });
-  setInterval(guardarPrefs, 1500);
-  addEventListener("visibilitychange", () => { if (document.hidden) guardarPrefs(); });
+  setInterval(guardarNube, 1500);
+  addEventListener("visibilitychange", () => { if (document.hidden) guardarNube(); });
 }
 
-if (FIREBASE_CONFIG.apiKey) {
-  cuentaBtn.classList.remove("hidden");
-  cuentaBtn.onclick = e => { e.stopPropagation(); cuentaPanel.classList.toggle("hidden"); };
-  document.addEventListener("click", e => { if (!cuentaPanel.contains(e.target)) cuentaPanel.classList.add("hidden"); });
-  iniciarFirebase();
+/* ---------- Ranking (solo IDs y puntos, anónimo) ---------- */
+async function pintarRank() {
+  const c = $("#rankBody"), pt = puntos();
+  if (!FB.activo || !FB.listo) {
+    c.innerHTML = `<div class="panel center"><p class="sub">El ranking se activa al iniciar sesión.</p><b>Tus puntos: ${pt}</b></div>`;
+    return;
+  }
+  c.innerHTML = `<p class="sub">Cargando…</p>`;
+  try {
+    await guardarNube();
+    const q = FB.F.query(FB.F.collection(FB.db, "ranking"), FB.F.orderBy("puntos", "desc"), FB.F.limit(200));
+    const snap = await FB.F.getDocs(q);
+    const f = snap.docs.map(d => ({ id: Number(d.id), p: d.data().puntos || 0 }));
+    if (vista !== "rank") return;
+    const max = Math.max(1, ...f.map(x => x.p));
+    const yo = FB.id ? f.findIndex(x => x.id === FB.id) : -1;
+    const fila = (x, i) => `<div class="rk${x.id === FB.id ? " yo" : ""}"><span class="pos">${i + 1}</span><span class="rid">ID ${x.id}</span>` +
+      `<div class="rb"><div style="width:${x.p / max * 100}%"></div></div><span class="pt">${x.p}</span></div>`;
+    let h = `<p class="sub">Solo se ven IDs y puntos. 1 punto por palabra y nivel.</p>`;
+    f.slice(0, 15).forEach((x, i) => h += fila(x, i));
+    if (yo >= 15) h += `<div class="hint">· · ·</div>` + fila(f[yo], yo);
+    h += `<div class="rkpie">${FB.user ? (yo >= 0 ? `Tú: puesto ${yo + 1} de ${f.length} · ${f[yo].p} puntos` : `Tú: ${pt} puntos`) : "Entra con Google desde el menú para aparecer en el ranking"}</div>`;
+    c.innerHTML = f.length ? h : `<p class="sub">Todavía no hay nadie en el ranking.</p>`;
+  } catch (e) { if (vista === "rank") c.innerHTML = `<p class="sub">No se pudo cargar el ranking.</p>`; }
 }
 
+/* ---------- Arranque ---------- */
+$("#ocultarSeg [data-v='none']").classList.add("on");
+if (FB.activo) iniciarFirebase();
 render();
+abrirMenu();            // al entrar, el menú se ve abierto (con el acceso a la cuenta)
 </script>
 </body>
 </html>

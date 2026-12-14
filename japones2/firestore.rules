@@ -1,25 +1,37 @@
 rules_version = '2';
-
-// Reglas de la web "japones2".
-// Cópialas en Firebase > Firestore Database > Reglas y pulsa "Publicar".
-//
-// Cada persona solo puede leer y cambiar su propio documento (usuarios/<su id>),
-// y solo con los campos de preferencias de la web.
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Perfil privado: solo su dueño. Guarda preferencias, progreso y su ID (que no puede cambiar).
     match /usuarios/{uid} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tema','dir','ocultar','color','apodo','prog','med','fal','id','actualizado'])
+        && (request.resource.data.id == null
+            || get(/databases/$(database)/documents/ids/$(string(request.resource.data.id))).data.uid == request.auth.uid);
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tema','dir','ocultar','color','apodo','prog','med','fal','id','actualizado'])
+        && (resource.data.get('id', null) == null || request.resource.data.id == resource.data.id)
+        && (request.resource.data.id == null
+            || get(/databases/$(database)/documents/ids/$(string(request.resource.data.id))).data.uid == request.auth.uid);
+    }
 
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['tema', 'dir', 'bloque', 'ocultar', 'actualizado'])
-        && request.resource.data.tema in ['dark', 'light']
-        && request.resource.data.dir in ['es-jp', 'jp-es']
-        && request.resource.data.ocultar in ['none', 'es', 'jp']
-        && request.resource.data.bloque is string
-        && request.resource.data.bloque.size() <= 40
-        && request.resource.data.actualizado == request.time;
+    // ID aleatorio 1-999: solo se puede crear (nunca cambiar ni borrar), así no se repite.
+    match /ids/{n} {
+      allow read: if false;
+      allow create: if request.auth != null && n.matches('[1-9][0-9]{0,2}')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ranking público y anónimo: solo ID (nombre del documento) y puntos.
+    match /ranking/{n} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['puntos','actualizado'])
+        && request.resource.data.puntos is int
+        && request.resource.data.puntos >= 0 && request.resource.data.puntos <= 5000
+        && get(/databases/$(database)/documents/ids/$(n)).data.uid == request.auth.uid;
     }
   }
 }

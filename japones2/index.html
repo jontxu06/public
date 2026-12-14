@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>にほんご</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e8566e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="description" content="Estudia japonés: aprende vocabulario y haz exámenes por niveles">
 <style>
   :root{
@@ -1396,6 +1402,7 @@ async function pintarRank() {
 }
 
 /* ---------- Arranque ---------- */
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 $("#ocultarSeg [data-v='none']").classList.add("on");
 if (FB.activo) iniciarFirebase();
 render();

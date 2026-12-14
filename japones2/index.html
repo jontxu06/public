@@ -207,7 +207,7 @@
   .sl.gap{border:0;min-width:12px}
   .slots{cursor:text}
   .slots.act .sl.cur{border-color:var(--accent)}
-  .oculto{position:fixed;left:-200px;top:0;width:1px;height:1px;opacity:0;font-size:16px}
+  .oculto{display:block;width:100%;height:1px;padding:0;border:0;margin:0;opacity:0;font-size:16px;caret-color:transparent}
   .sl.pista{color:var(--accent);border-color:var(--accent)}
   .sl.ok{color:var(--ok);border-color:var(--ok)}
   .escr{display:flex;gap:8px}
@@ -1086,7 +1086,7 @@ function pintarSlots() {
       else h += `<span class="sl gap">${esc(ch)}</span>`;
     });
     fila.innerHTML = h;
-    fila.onclick = () => { if (!r.ok) { G.act = j; G.typed = G.typed.slice(0, huecos(r)); pintarSlots(); $("#inp").focus(); } };
+    fila.onclick = () => { if (!r.ok) { G.act = j; G.typed = G.typed.slice(0, huecos(r)); $("#inp").value = G.typed; pintarSlots(); $("#inp").focus(); } };
     cont.appendChild(fila);
   });
 }
@@ -1096,16 +1096,19 @@ function zonaEscribir() {
   G.rows = rs.map(text => ({ text, pistas: new Set(), ok: false }));
   G.typed = ""; G.act = 0;
   const z = $("#zona"); z.className = "";
-  z.innerHTML = `<div id="filas"></div><input id="inp" class="oculto" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text">` +
+  z.innerHTML = `<div id="filas"></div><input id="inp" class="oculto" autocomplete="off" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done">` +
     (G.sinPista ? "" : `<button class="pistab" id="pista">💡 Pista</button>`) + `<div class="errs" id="errs"></div>`;
   pintarSlots();
   const inp = $("#inp");
+  /* El campo es la fuente de verdad: lo escrito se lee de su valor (así borrar funciona siempre, también con el teclado del móvil).
+     Solo se reescribe el valor si trae algo que no es una letra o sobran letras. */
   inp.oninput = () => {
     if (G.resuelta) { inp.value = ""; return; }
-    const r = G.rows[G.act], max = huecos(r);
-    G.typed = [...inp.value.toLocaleUpperCase("es")].filter(esLetra).slice(0, max).join("");
-    inp.value = G.typed; pintarSlots();
-    if (G.typed.length >= max && max > 0) setTimeout(comprobarFila, 120);
+    const r = G.rows[G.act], max = huecos(r), raw = inp.value;
+    const letras = [...raw].filter(esLetra).slice(0, max).join("");
+    if (letras !== raw) inp.value = letras;
+    G.typed = letras; pintarSlots();
+    if (letras.length >= max && max > 0) setTimeout(comprobarFila, 120);
   };
   const pb = $("#pista");
   if (pb) pb.onclick = () => {

@@ -317,7 +317,6 @@
   </section>
 
   <section id="vExam" class="hidden">
-    <p class="sub">Elige un bloque y un tema. Cada tema tiene tres niveles: Cobre, Plata y Oro.</p>
     <div id="examBody"></div>
   </section>
 
@@ -330,7 +329,6 @@
 
   <section id="vRes" class="hidden">
     <div id="resLista">
-      <p class="sub">Elige un recurso: se abre aquí dentro, sin salir de la app.</p>
       <div id="resBtns"></div>
     </div>
     <div id="resVisor" class="hidden">
@@ -346,7 +344,6 @@
       <button class="salir imprimir" id="docPrint">🖨 Imprimir / PDF</button>
     </div>
     <div class="papel"><div class="doc" id="docPrev"></div></div>
-    <p class="hint">Es la vista previa de lo que se imprime. Con «Imprimir / PDF» puedes imprimirlo o elegir «Guardar como PDF».</p>
   </section>
 
 </main>
@@ -1233,7 +1230,6 @@ function pintarCuenta() {
   } else {
     a.innerHTML =
       `<div class="avatar">👤</div><div class="nom">Invitado</div>` +
-      `<p class="nota">${FB.activo ? "Entra para guardar tu progreso y verlo en cualquier dispositivo. Es opcional." : "El inicio de sesión aún no está activado. Tu progreso se guarda en este dispositivo."}</p>` +
       (FB.error ? `<div class="err">${esc(FB.error)}</div>` : "") +
       `<button class="btn" id="entrarCuenta" ${FB.activo && FB.listo ? "" : "disabled"}>Entrar con Google</button>`;
     $("#entrarCuenta").onclick = entrar;
@@ -1336,7 +1332,7 @@ async function iniciarFirebase() {
 async function pintarRank() {
   const c = $("#rankBody"), pt = puntos();
   if (!FB.activo || !FB.listo) {
-    c.innerHTML = `<div class="panel center"><p class="sub">El ranking se activa al iniciar sesión.</p><b>Tus puntos: ${pt}</b></div>`;
+    c.innerHTML = `<div class="panel center"><b>Tú: ${pt} puntos</b></div>`;
     return;
   }
   c.innerHTML = `<p class="sub">Cargando…</p>`;
@@ -1350,10 +1346,10 @@ async function pintarRank() {
     const yo = FB.id ? f.findIndex(x => x.id === FB.id) : -1;
     const fila = (x, i) => `<div class="rk${x.id === FB.id ? " yo" : ""}"><span class="pos">${i + 1}</span><span class="rid">ID ${x.id}</span>` +
       `<div class="rb"><div style="width:${x.p / max * 100}%"></div></div><span class="pt">${x.p}</span></div>`;
-    let h = `<p class="sub">Solo se ven IDs y puntos. 1 punto por palabra y nivel.</p>`;
+    let h = "";
     f.slice(0, 15).forEach((x, i) => h += fila(x, i));
     if (yo >= 15) h += `<div class="hint">· · ·</div>` + fila(f[yo], yo);
-    h += `<div class="rkpie">${FB.user ? (yo >= 0 ? `Tú: puesto ${yo + 1} de ${f.length} · ${f[yo].p} puntos` : `Tú: ${pt} puntos`) : "Entra con Google desde el menú para aparecer en el ranking"}</div>`;
+    h += `<div class="rkpie">${FB.user ? (yo >= 0 ? `Tú: puesto ${yo + 1} de ${f.length} · ${f[yo].p} puntos` : `Tú: ${pt} puntos`) : `Tú: ${pt} puntos`}</div>`;
     c.innerHTML = f.length ? h : `<p class="sub">Todavía no hay nadie en el ranking.</p>`;
   } catch (e) { if (vista === "rank") c.innerHTML = `<p class="sub">No se pudo cargar el ranking.</p>`; }
 }

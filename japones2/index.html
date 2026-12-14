@@ -199,6 +199,9 @@
   .sl{min-width:26px;height:38px;padding:0 3px;border-bottom:3px solid var(--muted);display:flex;align-items:center;
     justify-content:center;font-size:1.4rem;font-weight:800;text-transform:uppercase}
   .sl.gap{border:0;min-width:12px}
+  .slots{cursor:text}
+  .slots.act .sl.cur{border-color:var(--accent)}
+  .oculto{position:fixed;left:-200px;top:0;width:1px;height:1px;opacity:0;font-size:16px}
   .sl.pista{color:var(--accent);border-color:var(--accent)}
   .sl.ok{color:var(--ok);border-color:var(--ok)}
   .escr{display:flex;gap:8px}
@@ -972,7 +975,7 @@ const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ
 const colapsa = s => s.replace(/([aeiou])\1+/g, "$1");           // tolera vocales largas mal escritas
 /* Respuestas válidas de una carta según la dirección: romaji (jp→es: español) */
 function respuestas(c, dir) {
-  if (dir === "es-jp") return [plano(c.lectura).replace(/ \/ /g, " ")];
+  if (dir === "es-jp") return (esMulti(c) ? [plano(c.lectura).replace(/ \/ /g, " ")] : c.lectura.split(/\s*\/\s*/)).map(x => x.trim()).filter(Boolean);
   const t = c.es.replace(/\(.*?\)/g, " ");
   return (esMulti(c) ? [t.replace(/\n/g, " ")] : t.split(/\s*\/\s*/)).map(x => x.trim()).filter(Boolean);
 }
@@ -1054,51 +1057,89 @@ function zonaElegir() {
   });
 }
 
-/* --- Plata: escribir --- */
+/* --- Plata: escribir directamente sobre los huecos --- */
+/* Si la respuesta tiene varias traducciones (separadas por «/»), salen varias filas: se rellenan todas, en cualquier orden.
+   Lo que escribes va llenando los huecos libres; las letras que ya salieron de pista se saltan solas. */
+const esLetra = ch => /[\p{L}\p{N}]/u.test(ch);
+const huecos = r => [...r.text].filter(esLetra).length - r.pistas.size;
 function pintarSlots() {
-  const vis = G.resp; let k = 0, h = "";
-  [...vis].forEach(ch => {
-    if (/[\p{L}\p{N}]/u.test(ch)) { const on = G.pistas.has(k) || G.resuelta;
-      h += `<span class="sl${G.resuelta ? " ok" : on ? " pista" : ""}">${on ? esc(ch) : "&nbsp;"}</span>`; k++; }
-    else if (ch === " ") h += `<span class="sl gap"></span>`;
-    else h += `<span class="sl gap">${esc(ch)}</span>`;
+  const cont = $("#filas"); cont.innerHTML = "";
+  G.rows.forEach((r, j) => {
+    const fila = document.createElement("div");
+    fila.className = "slots" + (j === G.act && !r.ok ? " act" : "");
+    let k = 0, t = 0, h = "";
+    [...r.text].forEach(ch => {
+      if (esLetra(ch)) {
+        let txt = "", cl = "sl";
+        if (r.ok) { txt = ch; cl += " ok"; }
+        else if (r.pistas.has(k)) { txt = ch; cl += " pista"; }
+        else if (j === G.act && t < G.typed.length) { txt = G.typed[t]; t++; }
+        else { if (j === G.act && t === G.typed.length) cl += " cur"; t++; }
+        h += `<span class="${cl}">${txt ? esc(txt) : "&nbsp;"}</span>`; k++;
+      } else if (ch === " ") h += `<span class="sl gap"></span>`;
+      else h += `<span class="sl gap">${esc(ch)}</span>`;
+    });
+    fila.innerHTML = h;
+    fila.onclick = () => { if (!r.ok) { G.act = j; G.typed = G.typed.slice(0, huecos(r)); pintarSlots(); $("#inp").focus(); } };
+    cont.appendChild(fila);
   });
-  $("#slots").innerHTML = h;
 }
+function filaActiva() { const j = G.rows.findIndex(r => !r.ok); G.act = j < 0 ? 0 : j; }
 function zonaEscribir() {
   const c = G.c, rs = respuestas(c, G.dir);
-  G.resp = rs[0]; G.validas = rs;
+  G.rows = rs.map(text => ({ text, pistas: new Set(), ok: false }));
+  G.typed = ""; G.act = 0;
   const z = $("#zona"); z.className = "";
-  z.innerHTML = `<div class="slots" id="slots"></div>` +
-    `<div class="escr"><input id="inp" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ` +
-    `placeholder="${G.dir === "es-jp" ? "Romaji…" : "En español…"}"><button class="btn" id="ok">OK</button></div>` +
+  z.innerHTML = `<div id="filas"></div><input id="inp" class="oculto" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text">` +
     (G.sinPista ? "" : `<button class="pistab" id="pista">💡 Pista</button>`) + `<div class="errs" id="errs"></div>`;
   pintarSlots();
   const inp = $("#inp");
-  inp.oninput = () => { const p = inp.selectionStart; inp.value = inp.value.toLocaleUpperCase("es"); inp.setSelectionRange(p, p); };
-  const comprobar = () => {
-    const t = inp.value.trim(); if (!t || G.resuelta) return;
-    if (G.validas.some(r => igual(r, t))) { G.resuelta0 = true; resolverEscr(); }
-    else { marcarFallo(); G.intentos.push(t);
-      $("#errs").innerHTML = G.intentos.map(x => `<span class="err1">${esc(x)}</span>`).join(""); inp.value = ""; inp.focus(); }
+  inp.oninput = () => {
+    if (G.resuelta) { inp.value = ""; return; }
+    const r = G.rows[G.act], max = huecos(r);
+    G.typed = [...inp.value.toLocaleUpperCase("es")].filter(esLetra).slice(0, max).join("");
+    inp.value = G.typed; pintarSlots();
+    if (G.typed.length >= max && max > 0) setTimeout(comprobarFila, 120);
   };
-  $("#ok").onclick = comprobar;
-  inp.onkeydown = e => { if (e.key === "Enter") comprobar(); };
   const pb = $("#pista");
   if (pb) pb.onclick = () => {
     if (G.resuelta) return;
-    const idx = []; let k = 0;
-    [...G.resp].forEach(ch => { if (/[\p{L}\p{N}]/u.test(ch)) { if (!G.pistas.has(k)) idx.push(k); k++; } });
-    if (!idx.length) return;
-    const n = k <= 4 ? 1 : 2;
-    barajar(idx).slice(0, n).forEach(i => G.pistas.add(i));
-    marcarFallo(); pintarSlots();
-    if (G.pistas.size >= k - 0 && idx.length <= n) pb.disabled = true;
-    inp.focus();
+    const r = G.rows[G.act], libres = [];
+    let k = 0; [...r.text].forEach(ch => { if (esLetra(ch)) { if (!r.pistas.has(k)) libres.push(k); k++; } });
+    if (!libres.length) return;
+    barajar(libres).slice(0, k <= 4 ? 1 : 2).forEach(x => r.pistas.add(x));
+    marcarFallo();
+    G.typed = G.typed.slice(0, huecos(r)); inp.value = G.typed;
+    if (huecos(r) === 0) return filaCompleta(G.act);
+    pintarSlots(); if (G.typed.length >= huecos(r)) comprobarFila(); inp.focus();
   };
-  if (!matchMedia("(pointer:coarse)").matches) inp.focus();
+  inp.focus();
 }
-function resolverEscr() { pintarSlots(); G.resuelta = false; resolver(G.resp); G.resuelta = true; pintarSlots(); }
+function textoFila(r, typed) {
+  let k = 0, t = 0, out = "";
+  [...r.text].forEach(ch => { if (esLetra(ch)) { out += r.pistas.has(k) ? ch : (typed[t++] || ""); k++; } });
+  return out;
+}
+function comprobarFila() {
+  if (G.resuelta) return;
+  const r = G.rows[G.act]; if (!r || r.ok) return;
+  const cand = textoFila(r, G.typed);
+  const j = G.rows.findIndex(x => !x.ok && igual(x.text, cand));
+  if (j >= 0) {
+    G.typed = ""; $("#inp").value = "";
+    if (j !== G.act) { const a = G.rows[G.act]; G.rows[G.act] = G.rows[j]; G.rows[j] = a; }   // misma longitud: se coloca en su fila
+    filaCompleta(G.act);
+  } else {
+    marcarFallo(); G.intentos.push(G.typed);
+    $("#errs").innerHTML = G.intentos.map(x => `<span class="err1">${esc(x)}</span>`).join("");
+    G.typed = ""; $("#inp").value = ""; pintarSlots(); $("#inp").focus();
+  }
+}
+function filaCompleta(j) {
+  G.rows[j].ok = true; G.typed = ""; $("#inp").value = "";
+  if (G.rows.every(r => r.ok)) { pintarSlots(); resolver(G.rows.map(r => r.text).join(" / ")); return; }
+  filaActiva(); pintarSlots(); $("#inp").focus();
+}
 
 /* --- Oro: hablar --- */
 function zonaHablar() {
@@ -1117,10 +1158,10 @@ function escuchar() {
   r.onresult = e => {
     const alts = [...e.results[0]].map(a => a.transcript);
     const c = G.c;
-    const validas = G.dir === "es-jp" ? [plano(c.jp).replace(/ \/ /g, "")] : respuestas(c, "jp-es");
+    const validas = G.dir === "es-jp" ? (esMulti(c) ? [plano(c.jp).replace(/ \/ /g, "")] : c.jp.split(/\s*\/\s*/)) : respuestas(c, "jp-es");
     if (alts.some(a => validas.some(v => igual(v, a)))) {
       const z = $("#voz"); z.textContent = "“" + alts[0] + "”";
-      resolver(G.dir === "es-jp" ? plano(c.jp) : validas[0]);
+      resolver(G.dir === "es-jp" ? plano(c.jp) : plano(c.es));
     } else {
       marcarFallo(); G.intentos.push(alts[0] || "…");
       $("#errs").innerHTML = G.intentos.map(x => `<span class="err1">${esc(x)}</span>`).join("");

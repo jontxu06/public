@@ -13,7 +13,9 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
 <link rel="preconnect" href="https://firestore.googleapis.com">
-<link rel="icon" type="image/png" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
 :root{--accent:#f59e0b;--green:#22c55e;--red:#ef4444;--r:18px}
@@ -1423,6 +1425,11 @@ setInterval(() => { if (S.started) { MEMO = {}; maintainLists(); scheduleRender(
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.started) { MEMO = {}; scheduleRender(); } });
 
 boot();
+</script>
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
+}
 </script>
 </body>
 </html>

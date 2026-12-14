@@ -419,20 +419,23 @@ function runFixed(t, end, stopAt) {
   const comps = {}; for (const c of CI[t.id] || []) comps[c.date] = c;
   let p = rot.idx || 0; const credits = (rot.credits || []).map(c => ({ ...c }));
   const resolve = d => { for (let g = 0; g < n; g++) { const u = P[p % n]; const i = credits.findIndex(c => c.uid === u && c.from < d); if (i < 0) break; credits.splice(i, 1); p++; } return P[p % n]; };
-  let guard = 0;
+  let guard = 0, blocked = false; const T = today();
   if (n) for (const d of occIter(t)) {
     if (d > end || ++guard > 20000) break;
     if (stopAt && d >= stopAt) break;
     const c = comps[d];
     const e = occEnd(t, d);
     if (d < (rot.from || '')) { if (c) out.push({ date: d, end: e, assignee: c.assignee, done: c }); continue; }
+    if (blocked) continue; // hay un turno sin hacer: no pasa a la siguiente hasta que se haga o se salte
     const a = resolve(d);
     if (c) {
       const who = c.assignee || a;
       if (c.skipped || c.by === who) p++;
       else { credits.push({ uid: c.by, from: c.doneDay }); if (c.doneDay > e) p++; }
       out.push({ date: d, end: e, assignee: who, done: c });
-    } else { p++; out.push({ date: d, end: e, assignee: a, done: null }); }
+    } else if (d <= T) { // turno ya vencido o de hoy sin hacer: se queda con esa persona
+      out.push({ date: d, end: e, assignee: a, done: null }); blocked = true;
+    } else { p++; out.push({ date: d, end: e, assignee: a, done: null }); } // previsión de fechas futuras
   }
   return (MEMO[key] = { out, idx: n ? p % n : 0, credits });
 }
@@ -465,14 +468,14 @@ function buildAgenda(from, to) {
           if (at >= from && at <= to) push(at, it);
           if (!o.done && o.date <= T && o.end >= T) windows.push(it);
           if (!o.done && o.end >= from && o.date <= to && o.end >= T) winAll.push(it);
-          if (!o.done && o.end < T && o.end >= addDays(T, -30)) overdue.push({ ...it, overdue: true, due: o.end });
+          if (!o.done && o.end < T) overdue.push({ ...it, overdue: true, due: o.end });
         }
         continue;
       }
       for (const o of runFixed(t, to > T ? to : T).out) {
         const it = { t, date: o.date, assignee: o.assignee, done: o.done, kind: 'fixed' };
         if (o.date >= from && o.date <= to) push(o.date, it);
-        if (!o.done && o.date < T && o.date >= addDays(T, -30)) overdue.push({ ...it, overdue: true });
+        if (!o.done && o.date < T) overdue.push({ ...it, overdue: true });
       }
     } else {
       const r = runSeq(t); if (!r) continue;
@@ -509,7 +512,7 @@ function compact() { // mantiene pocas "completadas" cargadas: guarda el estado 
 }
 
 function currentAssignee(t, includeDone) {
-  if (FIXED.includes(t.type)) { const T = today(); const o = runFixed(t, addDays(T, 800)).out.find(o => (o.end || o.date) >= T && (includeDone || !o.done)); return o?.assignee; }
+  if (FIXED.includes(t.type)) { const T = today(); const o = runFixed(t, addDays(T, 800)).out.find(o => includeDone ? (o.end || o.date) >= T : !o.done); return o?.assignee; }
   return runSeq(t)?.next[0];
 }
 
@@ -1173,7 +1176,7 @@ function itemSheet(st) {
     else {
       h += mine ? `<button class="btn full" data-act="complete">✓ Hecha</button>`
         : `<button class="btn full" data-act="complete">✓ La he hecho yo</button><div class="note">Le seguirá tocando a ${esc(shortN(it.assignee))} la próxima vez, y a ti se te saltará tu próximo turno.</div>`;
-      if (it.overdue || it.kind !== 'fixed' || it.date <= T) h += `<button class="btn ghost full" data-act="skipTask">Omitir esta vez</button>`;
+      if (it.overdue || it.kind !== 'fixed' || it.date <= T) h += `<button class="btn ghost full" data-act="skipTask">Saltar turno</button><div class="note">Pasa el turno a la siguiente persona sin marcarla como hecha.</div>`;
     }
   }
   h += `<button class="btn ghost full" data-act="editTask" data-id="${t.id}">Editar tarea</button></div>`;
@@ -1281,7 +1284,7 @@ const ACT = {
     if (it.assignee === S.me.uid) complete(it); else openSheet(itemSheet, { it });
   },
   complete: () => { complete(sheet.st.it); closeSheet(); },
-  skipTask: () => { complete(sheet.st.it, true); toast('Omitida'); closeSheet(); },
+  skipTask: () => { complete(sheet.st.it, true); toast('Turno saltado'); closeSheet(); },
   undo: () => { W(store.del('completions', sheet.st.it.done.id)); toast('Deshecho'); closeSheet(); },
   newTask: () => { if (!members().length) return; openTask(null); },
   editTask: d => openTask(d.id),

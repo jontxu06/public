@@ -131,10 +131,7 @@
   .sro{display:block;font-style:normal;font-size:.74rem;font-weight:400;opacity:.8;line-height:1.2}
   .tema .cnt{color:var(--muted);font-size:.82rem;white-space:nowrap}
   .meds{display:flex;gap:3px}
-  .med{width:14px;height:14px;border-radius:50%;background:var(--panel);border:2px solid var(--border)}
-  .med.cobre.on{background:var(--cobre);border-color:var(--cobre)}
-  .med.plata.on{background:var(--plata);border-color:var(--plata)}
-  .med.oro.on{background:var(--oro);border-color:var(--oro)}
+  .med{display:flex}
   .palabras{margin:8px 0 4px}
   .snota{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);font-size:.95rem}
   .item{background:var(--panel);border:1px solid var(--border);border-left:5px solid var(--accent);
@@ -157,8 +154,7 @@
   .nvar:disabled{opacity:.2;cursor:default}
   .nvcard{position:relative;flex:1;min-width:0;background:var(--panel);border:2px solid var(--nc,var(--border));
     border-radius:18px;padding:18px 14px;text-align:center;overflow:hidden;box-shadow:var(--shadow)}
-  .nvcard .circ{width:54px;height:54px;border-radius:50%;margin:0 auto 8px;background:var(--nc);display:flex;
-    align-items:center;justify-content:center;font-size:1.5rem;color:#fff}
+  .nvcard .circ{width:64px;height:64px;margin:0 auto 6px;display:flex;align-items:center;justify-content:center}
   .nvcard .nn{font-weight:800;font-size:1.25rem}
   .nvcard .md{color:var(--muted);font-size:.88rem;margin:2px 0 12px}
   .nvcard .ll{font-size:.95rem;margin-bottom:6px}
@@ -773,9 +769,18 @@ const P = { k: { cobre: {}, plata: {}, oro: {} }, m: {}, f: {} };
 let version = 0;
 function guardarLocal() { ls.set("jp2-prog", JSON.stringify(P)); version++; }
 const conocidas = (bid, sid, nv) => cartasDe(bid, sid).filter(c => P.k[nv][c.h]).length;
-const tieneMedalla = (bid, sid, nv) => !!P.m[`${bid}|${sid}|${nv}`];
+/* La medalla se calcula siempre: llena solo si TODAS las palabras del tema están acertadas (si añades palabras, se pierde) */
+const tieneMedalla = (bid, sid, nv) => { const n = cartasDe(bid, sid).length; return n > 0 && conocidas(bid, sid, nv) === n; };
+const mitad = (bid, sid) => Math.ceil(cartasDe(bid, sid).length / 2);
 const medallasDe = (bid, sid) => NIVELES.filter(n => tieneMedalla(bid, sid, n.k)).length;
-const desbloqueado = (bid, sid, i) => i === 0 || tieneMedalla(bid, sid, NIVELES[i - 1].k);
+/* Un nivel se desbloquea al acertar la mitad del anterior, y ya queda desbloqueado (P.m guarda los niveles desbloqueados) */
+const desbloqueado = (bid, sid, i) => i === 0 || !!P.m[`${bid}|${sid}|${NIVELES[i].k}`] || conocidas(bid, sid, NIVELES[i - 1].k) >= mitad(bid, sid);
+function medallaSvg(color, lleno, t) {
+  return `<svg width="${t}" height="${t}" viewBox="0 0 48 48" aria-hidden="true">` +
+    `<path d="M14 2h8l4 14h-8zM34 2h-8l-4 14h8z" fill="${lleno ? color : "none"}" stroke="${color}" stroke-width="2" stroke-linejoin="round" opacity="${lleno ? 1 : .55}"/>` +
+    `<circle cx="24" cy="31" r="14" fill="${lleno ? color : "none"}" stroke="${color}" stroke-width="3"/>` +
+    (lleno ? `<path d="M24 22l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="#fff" opacity=".9"/>` : "") + `</svg>`;
+}
 const puntos = () => NIVELES.reduce((t, n) => t + Object.keys(P.k[n.k]).filter(h => porHash[h]).length, 0);
 const fallosVivos = () => Object.keys(P.f).filter(h => porHash[h]).map(h => porHash[h]);
 
@@ -929,7 +934,7 @@ const nivelPorDefecto = (bid, sid) => {
 function pintarExam() {
   arbol($("#examBody"), UI.exam,
     (b) => { const t = b.subbloques.length * 3, h = b.subbloques.reduce((a, s) => a + medallasDe(b.id, s.id), 0); return `<span>${h} de ${t}</span>`; },
-    (b, s) => `<span class="meds">${NIVELES.map(n => `<i class="med ${n.k}${tieneMedalla(b.id, s.id, n.k) ? " on" : ""}"></i>`).join("")}</span><span class="cnt">${medallasDe(b.id, s.id)} de 3</span>`,
+    (b, s) => `<span class="meds">${NIVELES.map(n => `<i class="med">${medallaSvg(`var(--${n.k})`, tieneMedalla(b.id, s.id, n.k), 20)}</i>`).join("")}</span><span class="cnt">${medallasDe(b.id, s.id)} de 3</span>`,
     (b, s) => selectorNiveles(b, s));
 }
 function selectorNiveles(b, s) {
@@ -941,9 +946,9 @@ function selectorNiveles(b, s) {
   const nc = `var(--${nv.k})`;
   w.innerHTML =
     `<div class="nvwrap"><button class="nvar" ${i === 0 ? "disabled" : ""} aria-label="Nivel anterior">‹</button>` +
-    `<div class="nvcard${lock ? " bloq" : ""}" style="--nc:${nc}"><div class="circ">${nv.ico}</div><div class="nn">${nv.n}${tieneMedalla(b.id, s.id, nv.k) ? " 🏅" : ""}</div>` +
-    `<div class="md">${nv.txt}</div><div class="ll">Llevas <b>${k}</b> de ${N}</div><div class="bar"><div style="width:${N ? k / N * 100 : 0}%"></div></div>` +
-    (lock ? `<div class="cad">🔒⛓<small>Consigue ${NIVELES[i - 1].n} al completo (${N} de ${N})</small></div>` : "") + `</div>` +
+    `<div class="nvcard${lock ? " bloq" : ""}" style="--nc:${nc}"><div class="circ">${medallaSvg(nc, tieneMedalla(b.id, s.id, nv.k), 64)}</div><div class="nn">${nv.n}</div>` +
+    `<div class="md">${nv.ico} ${nv.txt}</div><div class="ll">Llevas <b>${k}</b> de ${N}</div><div class="bar"><div style="width:${N ? k / N * 100 : 0}%"></div></div>` +
+    (lock ? `<div class="cad">🔒⛓<small>Acierta la mitad de ${NIVELES[i - 1].n} (${conocidas(b.id, s.id, NIVELES[i - 1].k)} de ${mitad(b.id, s.id)})</small></div>` : "") + `</div>` +
     `<button class="nvar" ${i === 2 ? "disabled" : ""} aria-label="Nivel siguiente">›</button></div>` +
     `<div class="dots">${NIVELES.map((_, j) => `<i class="${j === i ? "on" : ""}"></i>`).join("")}</div>` +
     `<button class="btn" ${lock || !N ? "disabled" : ""}>${lock ? "Bloqueado" : "Empezar"}</button>`;
@@ -987,7 +992,7 @@ function iniciarRepaso() {
   empezarJuego({ tipo: "repasar", modo: "elegir", cartas });
 }
 function empezarJuego(o) {
-  G = { ...o, dir: AJ.dir, cola: barajar([...o.cartas]), p: 0, aciertos: 0, fallos: [], medalla: false };
+  G = { ...o, dir: AJ.dir, cola: barajar([...o.cartas]), p: 0, aciertos: 0, fallos: [], llenoAntes: o.tipo === "examen" && tieneMedalla(o.bid, o.sid, NIVELES[o.i].k), desbloq: null };
   vista = "game"; render(); pregunta();
 }
 
@@ -1020,8 +1025,9 @@ function resolver(txtOk) {
     G.aciertos++;
     if (G.tipo === "examen") {
       P.k[NIVELES[G.i].k][G.c.h] = 1;
-      const mk = `${G.bid}|${G.sid}|${NIVELES[G.i].k}`;
-      if (!P.m[mk] && conocidas(G.bid, G.sid, NIVELES[G.i].k) === cartasDe(G.bid, G.sid).length) { P.m[mk] = 1; G.medalla = true; }
+      const n = cartasDe(G.bid, G.sid).length, k = conocidas(G.bid, G.sid, NIVELES[G.i].k);
+      const sig = NIVELES[G.i + 1], mk = sig && `${G.bid}|${G.sid}|${sig.k}`;
+      if (sig && !P.m[mk] && k >= mitad(G.bid, G.sid)) { P.m[mk] = 1; G.desbloq = sig.n; }
     } else delete P.f[G.c.h];
     guardarLocal();
   }
@@ -1142,7 +1148,9 @@ function pintarFin() {
   if (G.tipo === "examen") UI.exam.nv[G.bid + "|" + G.sid] = nivelPorDefecto(G.bid, G.sid);
   const N = G.cola.length, bien = G.aciertos, mal = G.fallos.length;
   const rep = G.tipo === "repasar";
-  let h = G.medalla ? `<div class="premio">🏅</div><h2 style="text-align:center;margin:0 0 4px">¡Medalla de ${NIVELES[G.i].n} conseguida!</h2>` : `<h2 style="margin:4px 0">${rep ? "Repaso terminado" : "Partida terminada"}</h2>`;
+  G.medalla = !rep && !G.llenoAntes && tieneMedalla(G.bid, G.sid, NIVELES[G.i].k);
+  let h = G.medalla ? `<div class="premio" style="display:flex;justify-content:center">${medallaSvg(`var(--${NIVELES[G.i].k})`, true, 72)}</div><h2 style="text-align:center;margin:0 0 4px">¡Medalla de ${NIVELES[G.i].n} conseguida!</h2>` : `<h2 style="margin:4px 0">${rep ? "Repaso terminado" : "Partida terminada"}</h2>`;
+  if (G.desbloq) h += `<div class="panel center" style="margin-bottom:12px">🔓 <b>¡${G.desbloq} desbloqueado!</b></div>`;
   h += `<div class="stats"><div class="stat"><b style="color:var(--ok)">${bien}</b>a la primera</div><div class="stat"><b style="color:var(--fail)">${mal}</b>con fallos</div></div>`;
   if (!rep) { const k = conocidas(G.bid, G.sid, NIVELES[G.i].k); h += `<div class="panel center"><b>Llevas ${k} de ${cartasDe(G.bid, G.sid).length}</b> en ${NIVELES[G.i].n}</div>`; }
   if (mal) h += `<div class="panel" style="margin-top:12px"><strong>Para repasar:</strong><ul class="fails">` +

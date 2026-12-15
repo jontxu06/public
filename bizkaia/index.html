@@ -28,6 +28,7 @@
   .keyrow{display:flex;align-items:center;gap:8px;font-size:12px;padding:2px 0}
   .stlabel{background:rgba(255,255,255,.92);border:0;box-shadow:0 0 0 1px rgba(0,0,0,.18);border-radius:3px;font-size:11px;padding:0 4px;color:#1d2530}
   .stlabel::before{display:none}
+  .stn{width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--c,#333);display:flex;align-items:center;justify-content:center}
   .trk{width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--c,#333)}
   button.retry{margin-top:6px;border:1px solid #c5ccd6;background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit}
 </style>
@@ -102,6 +103,14 @@ async function fetchData(q, label){
   throw new Error(errs.join(' | '));
 }
 
+const SV = (inner)=>`<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#222" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+const BODY = '<rect x="3" y="2.5" width="10" height="9" rx="2"/><path d="M3 7h10"/><circle cx="5.5" cy="13.5" r=".6"/><circle cx="10.5" cy="13.5" r=".6"/>';
+const GLYPH = {
+  subway: SV(BODY),
+  train:  SV(BODY+'<path d="M6.5 1h3"/>'),
+  tram:   SV(BODY+'<path d="M5 .8h6M8 .8v1.7"/>'),
+  fun:    SV('<rect x="3" y="5" width="10" height="6.5" rx="1.5" transform="rotate(-22 8 8)"/><path d="M2 14l12-5"/>')
+};
 const PALETTE = ['#1e6fd9','#00a6b2','#c0399b','#9a6a1f','#d4a300','#5b6b7b','#3f51b5','#6aa84f','#b3446c','#009688','#795548','#e1578a'];
 const COMBO = ['#0d3b66','#6a040f','#264653','#4a148c','#33691e','#7f3f00'];
 const FIXED = [
@@ -153,15 +162,19 @@ let overlay = null;
 function clearAll(){ if (overlay) overlay.remove(); overlay = L.layerGroup().addTo(map); layers = []; lineVisible = {}; document.getElementById('legend').innerHTML=''; }
 
 async function load(){
-  clearAll(); setStatus('Cargando trazados y paradas de OpenStreetMap…');
-  const got = {};
-  for (const [k,q] of Object.entries(QUERIES)){
-    try{ got[k] = await fetchData(q, ({rels:'líneas',tracks:'vías',cons:'obras y proyectos',stops:'paradas'})[k]); }
-    catch(e){
-      if (k==='tracks') { got[k] = []; continue; }
-      setStatus('No se pudo descargar «'+k+'». '+e.message+'. Si abres el archivo dentro de una vista previa, ábrelo en Chrome, Firefox o Safari.', true, true); return;
+  clearAll(); setStatus('Cargando datos…');
+  let got = null;
+  try{ const r = await fetch('data.json'); if (r.ok) got = await r.json(); }catch(e){}
+  if (!got){
+    got = {};
+    for (const [k,q] of Object.entries(QUERIES)){
+      try{ got[k] = await fetchData(q, ({rels:'líneas',tracks:'vías',cons:'obras y proyectos',stops:'paradas'})[k]); }
+      catch(e){
+        if (k==='tracks') { got[k] = []; continue; }
+        setStatus('No se pudo descargar «'+k+'». '+e.message, true, true); return;
+      }
+      await new Promise(r=>setTimeout(r,600));
     }
-    await new Promise(r=>setTimeout(r,600));
   }
   try{ build(got); }
   catch(e){ console.error(e); setStatus('Error al dibujar el mapa: '+e.message, true, true); }
@@ -274,6 +287,7 @@ function build(got){
       L.polyline(ll,{color,weight:4,dashArray:status==='En obra'?'10 8':'2 8',lineCap:'butt'}).bindPopup(`<b>${t.name||name}</b><br>${status}${t.opening_date?'<br>Apertura: '+t.opening_date:''}`)];
     objs.forEach(o=>o.addTo(overlay)); layers.push({keys:new Set([key]), objs});
   }
+  const drawnById = new Map(drawn.map(x=>[x.id,x]));
   // paradas
   const placed = []; let nSt = 0;
   const stLayer = L.layerGroup();
@@ -281,19 +295,21 @@ function build(got){
     const p = {lat:s.lat,lon:s.lon}; let best=null, bd=80;
     near(grid, p, q => { const dd=dist(p,q); if (dd<bd){ bd=dd; best=q; } });
     if (!best) continue;
-    const d = drawn.find(x=>x.id===best.id); // coste aceptable
+    const d = drawnById.get(best.id);
     const name = s.tags.name;
     if (placed.some(o=>o.name===name && dist(o,p)<150)) continue;
     placed.push({name,lat:p.lat,lon:p.lon});
-    const cm = L.circleMarker([p.lat,p.lon],{radius:5.5,color:d.color,weight:3,fillColor:'#fff',fillOpacity:1});
-    cm.bindTooltip(name,{direction:'top',className:'stlabel',permanent:false});
+    const l0 = lines.get([...d.keys][0]);
+    const kind = l0.route==='tram' ? 'tram' : l0.route==='funicular' ? 'fun' : (l0.route==='subway' || l0.cat==='Metro Bilbao') ? 'subway' : 'train';
+    const cm = L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:`<div class="stn" style="--c:${d.color}">${GLYPH[kind]}</div>`,iconSize:[24,24],iconAnchor:[12,12]}),keyboard:false});
+    cm.bindTooltip(name,{direction:'top',offset:[0,-12],className:'stlabel',permanent:false});
     cm.bindPopup(`<b>${name}</b><br>${[...d.keys].map(k=>lines.get(k).label).join(' + ')}`);
     cm._keys = d.keys; stLayer.addLayer(cm); nSt++;
   }
   stLayer.addTo(overlay);
   const zoomUpdate = () => {
     const z = map.getZoom();
-    stLayer.eachLayer(l => { l.unbindTooltip(); l.bindTooltip(l.getPopup().getContent().split('<br>')[0].replace(/<\/?b>/g,''),{direction:'top',className:'stlabel',permanent:z>=14}); });
+    stLayer.eachLayer(l => { l.unbindTooltip(); l.bindTooltip(l.getPopup().getContent().split('<br>')[0].replace(/<\/?b>/g,''),{direction:'top',offset:[0,-12],className:'stlabel',permanent:z>=14}); });
     const show = document.getElementById('chkTrk').checked && z>=12;
     if (show) trkLayer.addTo(overlay); else overlay.removeLayer(trkLayer);
     applyVisibility();

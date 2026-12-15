@@ -1114,10 +1114,16 @@ function taskSheet(st) {
       <div class="note">La cuenta empieza de nuevo cada vez que alguien la termina.</div>`;
   }
   if (st.type !== 'ondone') h += `<div class="lbl">${st.type === 'afterdone' ? 'Primera vez' : 'Empezando el'}</div><input type="date" data-bind="start" value="${sv('start')}">`;
+  const pend = st.id && !st.paused ? pendingItem(st.id) : null;
+  if (pend) h += `<button class="btn ghost full" data-act="skipTaskEdit">Saltar turno</button><div class="note">Pasa el turno a la siguiente persona sin marcarla como hecha.</div>`;
   if (st.id) h += `<button class="toggle" data-act="tPause"><div class="tx"><b>Pausar tarea</b><div class="muted small">Deja de aparecer hasta que la reactives</div></div><span class="sw ${st.paused ? 'on' : ''}"></span></button>`;
   if (st.id) h += taskHistory(st.id);
   h += sfoot('tSave');
   return h;
+}
+function pendingItem(id) { // turno sin hacer de hoy o atrasado, o null
+  const T = today(), ag = buildAgenda(T, T);
+  return [...ag.overdue, ...(ag.map[T] || [])].find(it => it.t.id === id && !it.done && !it.predicted) || null;
 }
 function openTask(id) {
   const t = id ? S.tasks[id] : null, T = today();
@@ -1285,6 +1291,7 @@ const ACT = {
   },
   complete: () => { complete(sheet.st.it); closeSheet(); },
   skipTask: () => { complete(sheet.st.it, true); toast('Turno saltado'); closeSheet(); },
+  skipTaskEdit: () => { const it = pendingItem(sheet.st.id); if (!it) return toast('No hay turno pendiente'); complete(it, true); toast('Turno saltado'); renderSheet(); },
   undo: () => { W(store.del('completions', sheet.st.it.done.id)); toast('Deshecho'); closeSheet(); },
   newTask: () => { if (!members().length) return; openTask(null); },
   editTask: d => openTask(d.id),

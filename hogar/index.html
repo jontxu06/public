@@ -416,7 +416,11 @@ function runFixed(t, end, stopAt) {
   const key = `F${t.id}|${end}|${stopAt || ''}`; if (MEMO[key]) return MEMO[key];
   const P = activePeople(t), n = P.length, out = [];
   const rot = t.rot || { from: t.start, idx: 0, credits: [] };
-  const comps = {}; for (const c of CI[t.id] || []) comps[c.date] = c;
+  const comps = {}, skips = {};
+  for (const c of CI[t.id] || []) {
+    if (c.skipped && c.id !== `${t.id}_${c.date}`) (skips[c.date] ||= []).push(c); // salto: la fecha sigue, cambia la persona
+    else comps[c.date] = c; // hecha, o salto antiguo (que sí ocupaba la fecha)
+  }
   let p = rot.idx || 0; const credits = (rot.credits || []).map(c => ({ ...c }));
   const resolve = d => { for (let g = 0; g < n; g++) { const u = P[p % n]; const i = credits.findIndex(c => c.uid === u && c.from < d); if (i < 0) break; credits.splice(i, 1); p++; } return P[p % n]; };
   let guard = 0, blocked = false; const T = today();
@@ -427,7 +431,8 @@ function runFixed(t, end, stopAt) {
     const e = occEnd(t, d);
     if (d < (rot.from || '')) { if (c) out.push({ date: d, end: e, assignee: c.assignee, done: c }); continue; }
     if (blocked) continue; // hay un turno sin hacer: no pasa a la siguiente hasta que se haga o se salte
-    const a = resolve(d);
+    let a = resolve(d);
+    for (const _s of skips[d] || []) { p++; a = resolve(d); } // cada salto pasa esta fecha a la siguiente persona
     if (c) {
       const who = c.assignee || a;
       if (c.skipped || c.by === who) p++;
@@ -450,7 +455,7 @@ function runSeq(t, stopAt) {
   for (const c of comps) { const a = resolve(); const who = c.assignee || a; if (c.skipped || c.by === who) p++; else credits.push(c.by); }
   const state = { idx: p % n, credits: [...credits] };
   const next = []; for (let i = 0; i < 40; i++) { next.push(resolve()); p++; }
-  const lastDone = comps.length ? comps.at(-1).doneDay : (rot.lastDone || null);
+  const real = comps.filter(c => !c.skipped), lastDone = real.length ? real.at(-1).doneDay : (rot.lastDone || null);
   return (MEMO[key] = { comps, next, lastDone, ...state });
 }
 
@@ -1198,7 +1203,7 @@ function complete(it, skipped) {
   const dated = it.kind === 'fixed' || it.kind === 'window';
   const doc = { taskId: it.t.id, date: dated ? it.date : T, doneDay: T, by: me, assignee: it.assignee, at: Date.now() };
   if (skipped) doc.skipped = true;
-  if (dated) W(store.set('completions', `${it.t.id}_${it.date}`, doc)); else put('completions', doc);
+  if (dated && !skipped) W(store.set('completions', `${it.t.id}_${it.date}`, doc)); else put('completions', doc);
   if (!skipped) toast(it.assignee === me ? '¡Hecha! ✓' : `Hecha por ti en lugar de ${shortN(it.assignee)}`);
 }
 

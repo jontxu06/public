@@ -1,0 +1,22 @@
+name: Datos ferroviarios de Bizkaia
+on:
+  push:
+    paths:
+      - 'bizkaia/fetch_data.py'
+      - '.github/workflows/bizkaia-data.yml'
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 bizkaia/fetch_data.py
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add bizkaia/data.json
+          git diff --cached --quiet || (git commit -m "Actualiza datos ferroviarios de Bizkaia" && git push)

@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mapa ferroviario de Bizkaia</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  html,body{height:100%;margin:0;font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d2530}
+  #map{position:absolute;inset:0}
+  #panel{position:absolute;z-index:1000;top:10px;left:10px;width:min(330px,calc(100vw - 20px));max-height:calc(100% - 20px);display:flex;flex-direction:column;background:rgba(255,255,255,.96);border-radius:10px;box-shadow:0 2px 14px rgba(0,0,0,.28)}
+  #panel header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid #e3e7ec}
+  #panel h1{font-size:15px;margin:0}
+  #toggle{border:1px solid #c5ccd6;background:#fff;border-radius:6px;padding:3px 8px;cursor:pointer;font:inherit}
+  #body{overflow:auto;padding:8px 12px 12px}
+  #body.hidden{display:none}
+  #status{font-size:12px;color:#51606f;padding:4px 0 8px}
+  #status.err{color:#b3261e}
+  h2{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#5b6978;margin:12px 0 4px}
+  label.row{display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer}
+  label.row input{margin:0}
+  .sw{flex:none;width:30px;height:0;border-top:5px solid #888;border-radius:2px}
+  .sw.dbl{height:5px;border-top:0;position:relative}
+  .sw.dbl::after{content:"";position:absolute;left:0;right:0;top:2px;border-top:1.5px solid #fff}
+  .sw.dash{border-top-style:dashed}
+  .sw.dot{border-top-style:dotted}
+  .note{font-size:12px;color:#51606f;margin:6px 0 0}
+  .keyrow{display:flex;align-items:center;gap:8px;font-size:12px;padding:2px 0}
+  .stlabel{background:rgba(255,255,255,.92);border:0;box-shadow:0 0 0 1px rgba(0,0,0,.18);border-radius:3px;font-size:11px;padding:0 4px;color:#1d2530}
+  .stlabel::before{display:none}
+  .trk{width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--c,#333)}
+  button.retry{margin-top:6px;border:1px solid #c5ccd6;background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<aside id="panel">
+  <header><h1>Mapa ferroviario de Bizkaia</h1><button id="toggle" type="button" aria-expanded="true">Ocultar</button></header>
+  <div id="body">
+    <div id="status">Cargando trazados y paradas de OpenStreetMap…</div>
+    <div id="legend"></div>
+    <h2>Símbolos</h2>
+    <div class="keyrow"><span class="sw" style="border-color:#555"></span> Vía única</div>
+    <div class="keyrow"><span class="sw dbl" style="background:#555"></span> Doble vía</div>
+    <div class="keyrow"><span class="sw dash" style="border-color:#555"></span> En obra</div>
+    <div class="keyrow"><span class="sw dot" style="border-color:#555"></span> Proyectada</div>
+    <label class="row"><input type="checkbox" id="chkTrk" checked> Mostrar iconos de vía única / doble</label>
+    <p class="note">Vía única o doble: se toma de la etiqueta <i>tracks</i> de OpenStreetMap y, si falta, se estima al ver otra vía paralela a menos de 20 m. Es una estimación. Los iconos aparecen al acercar el mapa.</p>
+    <p class="note">Datos © colaboradores de OpenStreetMap, consultados en directo. Las líneas que aún no estén dibujadas en OpenStreetMap no aparecen.</p>
+  </div>
+</aside>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const BBOX = '43.10,-3.32,43.47,-2.42';
+const ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter'
+];
+const RELSEL = `(rel["route"~"^(subway|light_rail|tram|funicular)$"](${BBOX});rel["route"="train"]["ref"~"^[CE][0-9]"](${BBOX}););`;
+const QUERIES = {
+  rels:  `[out:json][timeout:90];${RELSEL}out geom(${BBOX});`,
+  tracks:`[out:json][timeout:60];${RELSEL}way(r)(${BBOX})["tracks"];out tags;`,
+  cons:  `[out:json][timeout:60];way["railway"~"^(construction|proposed)$"](${BBOX});out tags geom;`,
+  stops: `[out:json][timeout:60];node["railway"~"^(station|halt|tram_stop)$"]["name"](${BBOX});out tags;`
+};
+
+const map = L.map('map', {preferCanvas:false}).setView([43.28,-2.95], 11);
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
+const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:19, attribution:'Imágenes © Esri'});
+L.control.layers({'Mapa':osm,'Satélite':sat}, null, {position:'topright'}).addTo(map);
+
+document.getElementById('toggle').onclick = function(){
+  const b = document.getElementById('body'); const h = b.classList.toggle('hidden');
+  this.textContent = h ? 'Mostrar' : 'Ocultar'; this.setAttribute('aria-expanded', String(!h));
+};
+
+const statusEl = document.getElementById('status');
+function setStatus(t, err, retry){
+  statusEl.className = err ? 'err' : ''; statusEl.textContent = t;
+  if (retry){ const b = document.createElement('button'); b.className='retry'; b.textContent='Reintentar'; b.onclick = load; statusEl.appendChild(document.createElement('br')); statusEl.appendChild(b); }
+}
+
+let lastEp = 0;
+async function fetchData(q){
+  const errs = [];
+  for (let i=0;i<ENDPOINTS.length;i++){
+    const ep = ENDPOINTS[(lastEp+i)%ENDPOINTS.length];
+    try{
+      const r = await fetch(ep+'?data='+encodeURIComponent(q));
+      if (!r.ok) throw new Error('HTTP '+r.status);
+      const j = await r.json();
+      lastEp = (lastEp+i)%ENDPOINTS.length;
+      return j.elements||[];
+    }catch(e){ errs.push(new URL(ep).host+': '+e.message); }
+  }
+  throw new Error(errs.join(' | '));
+}
+
+const PALETTE = ['#1e6fd9','#00a6b2','#c0399b','#9a6a1f','#d4a300','#5b6b7b','#3f51b5','#6aa84f','#b3446c','#009688','#795548','#e1578a'];
+const COMBO = ['#0d3b66','#6a040f','#264653','#4a148c','#33691e','#7f3f00'];
+const FIXED = [
+  [/metro bilbao|ferrocarril metropolitano/i, /(^|\b)L1\b/, '#f28c00'],
+  [/metro bilbao|ferrocarril metropolitano/i, /(^|\b)L2\b/, '#e5242b'],
+  [/euskotren/i, /(^|\b)L3\b/, '#7b3fa0']
+];
+
+function category(t){
+  const s = ((t.operator||'')+' '+(t.network||'')).toLowerCase();
+  if (t.route==='funicular') return 'Funiculares';
+  if (t.route==='tram') return 'Tranvía';
+  if (/metro bilbao|ferrocarril metropolitano/.test(s)) return 'Metro Bilbao';
+  if (/euskotren|eusko tren/.test(s)) return 'Euskotren';
+  if (/renfe|cercan|adif|feve/.test(s)) return 'Renfe y FEVE';
+  return 'Otras';
+}
+const CAT_ORDER = ['Metro Bilbao','Euskotren','Tranvía','Renfe y FEVE','Funiculares','Otras'];
+
+// --- geometría ---
+const MLAT = 111320, MLON = 111320*Math.cos(43.28*Math.PI/180);
+const dist = (a,b)=>Math.hypot((a.lat-b.lat)*MLAT,(a.lon-b.lon)*MLON);
+function densify(g, step){
+  const out = [];
+  for (let i=0;i<g.length;i++){
+    out.push(g[i]);
+    if (i<g.length-1){
+      const d = dist(g[i],g[i+1]), n = Math.floor(d/step);
+      for (let k=1;k<=n;k++){ const f=k/(n+1); out.push({lat:g[i].lat+(g[i+1].lat-g[i].lat)*f, lon:g[i].lon+(g[i+1].lon-g[i].lon)*f}); }
+    }
+  }
+  return out;
+}
+const CELL = 0.0004;
+const cellKey = (lat,lon)=>Math.floor(lat/CELL)+':'+Math.floor(lon/CELL);
+function near(grid, p, fn){
+  const cy=Math.floor(p.lat/CELL), cx=Math.floor(p.lon/CELL);
+  for (let dy=-2;dy<=2;dy++) for (let dx=-2;dx<=2;dx++){
+    const arr = grid.get((cy+dy)+':'+(cx+dx)); if (arr) for (const q of arr) fn(q);
+  }
+}
+const pathLen = g => { let s=0; for(let i=1;i<g.length;i++) s+=dist(g[i-1],g[i]); return s; };
+
+// --- estado ---
+let layers = [];       // {lineKeys:Set, objs:[layer]}
+let lineVisible = {};  // key -> bool
+let overlay = null;
+
+function clearAll(){ if (overlay) overlay.remove(); overlay = L.layerGroup().addTo(map); layers = []; lineVisible = {}; document.getElementById('legend').innerHTML=''; }
+
+async function load(){
+  clearAll(); setStatus('Cargando trazados y paradas de OpenStreetMap…');
+  const got = {};
+  for (const [k,q] of Object.entries(QUERIES)){
+    setStatus('Descargando '+({rels:'líneas',tracks:'vías',cons:'obras y proyectos',stops:'paradas'})[k]+'…');
+    try{ got[k] = await fetchData(q); }
+    catch(e){
+      if (k==='tracks') { got[k] = []; continue; }
+      setStatus('No se pudo descargar «'+k+'». '+e.message+'. Si abres el archivo dentro de una vista previa, ábrelo en Chrome, Firefox o Safari.', true, true); return;
+    }
+    await new Promise(r=>setTimeout(r,600));
+  }
+  try{ build(got); }
+  catch(e){ console.error(e); setStatus('Error al dibujar el mapa: '+e.message, true, true); }
+}
+
+function build(got){
+  const rels = got.rels, cons = got.cons.filter(w=>w.geometry), stops = got.stops;
+  const ways = new Map();
+  const trackTags = new Map(got.tracks.map(w=>[w.id, w.tags]));
+  for (const r of rels) for (const m of (r.members||[]))
+    if (m.type==='way' && m.geometry && !ways.has(m.ref)) ways.set(m.ref, {id:m.ref, geometry:m.geometry, tags:trackTags.get(m.ref)||{}});
+  const keep = r => { const t=r.tags||{}; const s=(t.operator||'')+' '+(t.network||'')+' '+(t.name||'');
+    if (['subway','light_rail','tram','funicular'].includes(t.route)) return true;
+    return /^[CE]\d/.test(t.ref||'') || /euskotren|feve|cercan/i.test(s); };
+
+  // líneas
+  const lines = new Map();     // key -> {key,label,cat,color}
+  const wayLines = new Map();  // wayId -> Set(lineKey)
+  for (const r of rels.filter(keep)){
+    const t = r.tags||{};
+    const base = (t.ref||t.name||('rel'+r.id));
+    const key = base+'|'+(t.operator||t.network||'');
+    if (!lines.has(key)){
+      const op = t.operator||t.network||'';
+      lines.set(key, {key, label:(t.ref?t.ref+' · ':'')+(t.ref?(op||t.name||''):(t.name||op)), cat:category(t), ref:t.ref||'', text:(t.operator||'')+' '+(t.network||''), route:t.route});
+    }
+    for (const m of (r.members||[])) if (m.type==='way' && ways.has(m.ref)){
+      if (!wayLines.has(m.ref)) wayLines.set(m.ref, new Set());
+      wayLines.get(m.ref).add(key);
+    }
+  }
+  // colores
+  const sorted = [...lines.values()].sort((a,b)=>CAT_ORDER.indexOf(a.cat)-CAT_ORDER.indexOf(b.cat) || a.label.localeCompare(b.label,'es',{numeric:true}));
+  let pi = 0;
+  for (const l of sorted){
+    const f = FIXED.find(x => x[0].test(l.text) && x[1].test(l.ref));
+    if (f) l.color = f[2];
+    else if (l.route==='tram') l.color = '#2e9e4f';
+    else l.color = PALETTE[pi++ % PALETTE.length];
+  }
+  // tramos y combinaciones
+  const combos = new Map(); // setKey -> {color,label}
+  const drawn = [];         // {id,geom,keys,setKey,color,dbl}
+  const grid = new Map();
+  for (const [id, w] of ways){
+    const ks = wayLines.get(id); if (!ks || !w.geometry || w.geometry.length<2) continue;
+    const setKey = [...ks].sort().join('+');
+    let color;
+    if (ks.size===1) color = lines.get([...ks][0]).color;
+    else {
+      if (!combos.has(setKey)) combos.set(setKey, {color:COMBO[combos.size % COMBO.length], keys:[...ks].sort()});
+      color = combos.get(setKey).color;
+    }
+    const geom = w.geometry.filter(p=>p);
+    const d = {id, geom, keys:ks, setKey, color, tags:w.tags||{}, dbl:null};
+    drawn.push(d);
+    for (const p of densify(geom, 12)){ const k=cellKey(p.lat,p.lon); if(!grid.has(k)) grid.set(k,[]); grid.get(k).push({id, lat:p.lat, lon:p.lon, keys:ks}); }
+  }
+  // vía única / doble
+  for (const d of drawn){
+    const tr = d.tags.tracks;
+    if (tr==='2' || tr==='3') { d.dbl = true; d.est = false; continue; }
+    if (tr==='1') { d.dbl = false; d.est = false; continue; }
+    d.est = true; d.dbl = false;
+    if (pathLen(d.geom) < 60) continue;
+    const mid = d.geom[Math.floor(d.geom.length/2)];
+    near(grid, mid, q => { if (q.id!==d.id){ const dd = dist(mid,q); if (dd>=2 && dd<=20 && [...q.keys].some(k=>d.keys.has(k))) d.dbl = true; } });
+  }
+  // dibujar
+  const trkLayer = L.layerGroup();
+  const trkSeen = new Set();
+  for (const d of drawn){
+    const ll = d.geom.map(p=>[p.lat,p.lon]);
+    const objs = [];
+    objs.push(L.polyline(ll,{color:'#fff',weight:d.dbl?9:6,opacity:.85,lineCap:'round',interactive:false}));
+    const main = L.polyline(ll,{color:d.color,weight:d.dbl?6:3.5,opacity:1,lineCap:'round'});
+    const names = [...d.keys].map(k=>lines.get(k).label).join(' + ');
+    main.bindPopup(`<b>${names}</b><br>${d.dbl?'Doble vía':'Vía única'}${d.est?' (estimado)':''}`);
+    objs.push(main);
+    if (d.dbl) objs.push(L.polyline(ll,{color:'#fff',weight:1.6,opacity:.95,lineCap:'round',interactive:false}));
+    objs.forEach(o=>o.addTo(overlay));
+    layers.push({keys:d.keys, objs});
+    // icono de vía
+    const mid = d.geom[Math.floor(d.geom.length/2)];
+    const ck = d.setKey+'@'+Math.floor(mid.lat/0.03)+':'+Math.floor(mid.lon/0.03);
+    if (!trkSeen.has(ck) && pathLen(d.geom)>250){
+      trkSeen.add(ck);
+      const svg = d.dbl
+        ? '<svg width="22" height="22" viewBox="0 0 22 22"><path d="M8 3v16M14 3v16" stroke="#222" stroke-width="2.2" fill="none"/><path d="M5 7h12M5 15h12" stroke="#777" stroke-width="1.2"/></svg>'
+        : '<svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 3v16" stroke="#222" stroke-width="2.2" fill="none"/><path d="M7 7h8M7 15h8" stroke="#777" stroke-width="1.2"/></svg>';
+      const m = L.marker([mid.lat,mid.lon],{icon:L.divIcon({className:'',html:`<div class="trk" style="--c:${d.color}">${svg}</div>`,iconSize:[22,22]}),title:d.dbl?'Doble vía':'Vía única',keyboard:false});
+      m._keys = d.keys; trkLayer.addLayer(m);
+    }
+  }
+  // obras y proyectos
+  const consTypes = new Map();
+  const classify = t => { const s=((t.name||'')+' '+(t.ref||'')+' '+(t.description||'')+' '+(t.operator||'')+' '+(t.construction||'')).toLowerCase();
+    if (/l[ií]nea 5|\bl5\b|galdakao|usansolo|aperribai|sarratu/.test(s)) return ['L5 (en construcción)','#00a86b'];
+    if (/l[ií]nea 4|\bl4\b|rekalde|matiko|basurto|irala/.test(s)) return ['L4 (proyecto)','#c2185b'];
+    if (/tranv|tram/.test(s)) return ['Tranvía (obra/proyecto)','#6dbf67'];
+    return ['Otras obras y proyectos','#8a8f98']; };
+  for (const w of cons){
+    if (!w.geometry || w.geometry.length<2) continue;
+    const t = w.tags||{}; const [name,color] = classify(t);
+    const status = t.railway==='construction' ? 'En obra' : 'Proyectada';
+    const key = 'C|'+name+'|'+status;
+    if (!consTypes.has(key)) consTypes.set(key,{key,name,color,status});
+    const ll = w.geometry.filter(p=>p).map(p=>[p.lat,p.lon]);
+    const objs = [L.polyline(ll,{color:'#fff',weight:8,opacity:.8,interactive:false}),
+      L.polyline(ll,{color,weight:4,dashArray:status==='En obra'?'10 8':'2 8',lineCap:'butt'}).bindPopup(`<b>${t.name||name}</b><br>${status}${t.opening_date?'<br>Apertura: '+t.opening_date:''}`)];
+    objs.forEach(o=>o.addTo(overlay)); layers.push({keys:new Set([key]), objs});
+  }
+  // paradas
+  const placed = []; let nSt = 0;
+  const stLayer = L.layerGroup();
+  for (const s of stops){
+    const p = {lat:s.lat,lon:s.lon}; let best=null, bd=80;
+    near(grid, p, q => { const dd=dist(p,q); if (dd<bd){ bd=dd; best=q; } });
+    if (!best) continue;
+    const d = drawn.find(x=>x.id===best.id); // coste aceptable
+    const name = s.tags.name;
+    if (placed.some(o=>o.name===name && dist(o,p)<150)) continue;
+    placed.push({name,lat:p.lat,lon:p.lon});
+    const cm = L.circleMarker([p.lat,p.lon],{radius:5.5,color:d.color,weight:3,fillColor:'#fff',fillOpacity:1});
+    cm.bindTooltip(name,{direction:'top',className:'stlabel',permanent:false});
+    cm.bindPopup(`<b>${name}</b><br>${[...d.keys].map(k=>lines.get(k).label).join(' + ')}`);
+    cm._keys = d.keys; stLayer.addLayer(cm); nSt++;
+  }
+  stLayer.addTo(overlay);
+  const zoomUpdate = () => {
+    const z = map.getZoom();
+    stLayer.eachLayer(l => { l.unbindTooltip(); l.bindTooltip(l.getPopup().getContent().split('<br>')[0].replace(/<\/?b>/g,''),{direction:'top',className:'stlabel',permanent:z>=14}); });
+    const show = document.getElementById('chkTrk').checked && z>=12;
+    if (show) trkLayer.addTo(overlay); else overlay.removeLayer(trkLayer);
+    applyVisibility();
+  };
+
+  // leyenda
+  const legend = document.getElementById('legend'); let html = ''; let cur = '';
+  for (const l of sorted){
+    if (l.cat!==cur){ cur=l.cat; html += `<h2>${cur}</h2>`; }
+    html += `<label class="row"><input type="checkbox" data-k="${l.key.replace(/"/g,'&quot;')}" checked><span class="sw" style="border-color:${l.color}"></span><span>${l.label}</span></label>`;
+    lineVisible[l.key] = true;
+  }
+  if (combos.size){
+    html += '<h2>Tramos compartidos</h2>';
+    for (const [sk,c] of combos){ lineVisible['S|'+sk]=true;
+      html += `<div class="keyrow"><span class="sw" style="border-color:${c.color}"></span><span>${c.keys.map(k=>lines.get(k).label).join(' + ')}</span></div>`; }
+  }
+  if (consTypes.size){
+    html += '<h2>En obra y proyectadas</h2>';
+    for (const c of consTypes.values()){ lineVisible[c.key]=true;
+      html += `<label class="row"><input type="checkbox" data-k="${c.key}" checked><span class="sw ${c.status==='En obra'?'dash':'dot'}" style="border-color:${c.color}"></span><span>${c.name} · ${c.status}</span></label>`; }
+  }
+  legend.innerHTML = html;
+  legend.querySelectorAll('input[data-k]').forEach(i=>i.onchange=()=>{ lineVisible[i.dataset.k]=i.checked; applyVisibility(); });
+  document.getElementById('chkTrk').onchange = zoomUpdate;
+
+  function vis(keys){ for (const k of keys) if (lineVisible[k]!==false) return true; return false; }
+  function applyVisibility(){
+    for (const l of layers){ const v = vis(l.keys); l.objs.forEach(o=>{ if (v) { if(!overlay.hasLayer(o)) o.addTo(overlay); } else overlay.removeLayer(o); }); }
+    [stLayer, trkLayer].forEach(g=>g.eachLayer(o=>{ const v=vis(o._keys); o.setOpacity && o.setOpacity(v?1:0); if (o.setStyle) o.setStyle({opacity:v?1:0,fillOpacity:v?1:0}); if(o.getElement){ const el=o.getElement(); if(el) el.style.pointerEvents=v?'':'none'; } }));
+  }
+  map.off('zoomend'); map.on('zoomend', zoomUpdate); zoomUpdate();
+  setStatus(`${lines.size} líneas, ${nSt} paradas y ${cons.length} tramos en obra o proyecto cargados.`);
+}
+load();
+</script>
+</body>
+</html>

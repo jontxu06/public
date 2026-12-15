@@ -55,7 +55,8 @@ const BBOX = '43.10,-3.32,43.47,-2.42';
 const ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter'
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
 ];
 const RELSEL = `(rel["route"~"^(subway|light_rail|tram|funicular)$"](${BBOX});rel["route"="train"]["ref"~"^[CE][0-9]"](${BBOX}););`;
 const QUERIES = {
@@ -66,9 +67,7 @@ const QUERIES = {
 };
 
 const map = L.map('map', {preferCanvas:false}).setView([43.28,-2.95], 11);
-const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
-const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:19, attribution:'Imágenes © Esri'});
-L.control.layers({'Mapa':osm,'Satélite':sat}, null, {position:'topright'}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:19, attribution:'Imágenes © Esri, Maxar, Earthstar Geographics'}).addTo(map);
 
 document.getElementById('toggle').onclick = function(){
   const b = document.getElementById('body'); const h = b.classList.toggle('hidden');
@@ -82,17 +81,23 @@ function setStatus(t, err, retry){
 }
 
 let lastEp = 0;
-async function fetchData(q){
+async function fetchData(q, label){
+  try{ const c = JSON.parse(localStorage.getItem('bz:'+q)); if (c && Date.now()-c.t < 864e5) return c.d; }catch(e){}
   const errs = [];
   for (let i=0;i<ENDPOINTS.length;i++){
-    const ep = ENDPOINTS[(lastEp+i)%ENDPOINTS.length];
+    const ep = ENDPOINTS[(lastEp+i)%ENDPOINTS.length], host = new URL(ep).host;
+    setStatus('Descargando '+label+' ('+host+')…');
+    const ctl = new AbortController(), timer = setTimeout(()=>ctl.abort(), 40000);
     try{
-      const r = await fetch(ep+'?data='+encodeURIComponent(q));
+      const r = await fetch(ep+'?data='+encodeURIComponent(q), {signal:ctl.signal});
       if (!r.ok) throw new Error('HTTP '+r.status);
       const j = await r.json();
+      clearTimeout(timer);
       lastEp = (lastEp+i)%ENDPOINTS.length;
-      return j.elements||[];
-    }catch(e){ errs.push(new URL(ep).host+': '+e.message); }
+      const d = j.elements||[];
+      try{ localStorage.setItem('bz:'+q, JSON.stringify({t:Date.now(), d})); }catch(e){}
+      return d;
+    }catch(e){ clearTimeout(timer); errs.push(host+': '+(e.name==='AbortError'?'tardó demasiado':e.message)); }
   }
   throw new Error(errs.join(' | '));
 }
@@ -151,8 +156,7 @@ async function load(){
   clearAll(); setStatus('Cargando trazados y paradas de OpenStreetMap…');
   const got = {};
   for (const [k,q] of Object.entries(QUERIES)){
-    setStatus('Descargando '+({rels:'líneas',tracks:'vías',cons:'obras y proyectos',stops:'paradas'})[k]+'…');
-    try{ got[k] = await fetchData(q); }
+    try{ got[k] = await fetchData(q, ({rels:'líneas',tracks:'vías',cons:'obras y proyectos',stops:'paradas'})[k]); }
     catch(e){
       if (k==='tracks') { got[k] = []; continue; }
       setStatus('No se pudo descargar «'+k+'». '+e.message+'. Si abres el archivo dentro de una vista previa, ábrelo en Chrome, Firefox o Safari.', true, true); return;

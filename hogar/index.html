@@ -155,7 +155,7 @@ input:focus,select:focus{border-color:var(--accent)}
 .item.done .nm{text-decoration:line-through;color:var(--muted)}
 .item .qt{color:var(--muted);font-size:14px}
 .box{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;flex:none}
-.box.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
+.box.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .box svg{width:16px;height:16px}
 .del{color:var(--muted);font-size:18px;width:30px;height:30px}
 .addrow{display:flex;gap:8px;margin-top:10px}
@@ -885,7 +885,7 @@ function vDefinir() {
 /* ---------------- vistas: comidas ---------------- */
 function progressRing(done, tot) {
   const r = 27, C = 2 * Math.PI * r;
-  return `<svg class="pr" width="58" height="58" viewBox="0 0 58 58"><circle cx="29" cy="29" r="${r}" fill="none" stroke="var(--line)" stroke-width="3"/>${tot && done ? `<circle cx="29" cy="29" r="${r}" fill="none" stroke="#3b82f6" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C * done / tot} ${C}" transform="rotate(-90 29 29)"/>` : ''}</svg>`;
+  return `<svg class="pr" width="58" height="58" viewBox="0 0 58 58"><circle cx="29" cy="29" r="${r}" fill="none" stroke="var(--line)" stroke-width="3"/>${tot && done ? `<circle cx="29" cy="29" r="${r}" fill="none" style="stroke:var(--accent)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C * done / tot} ${C}" transform="rotate(-90 29 29)"/>` : ''}</svg>`;
 }
 const isAuto = l => !!(l.auto || l.temp || /^Compra hasta el /.test(l.name || ''));
 const itemHtml = (l, i, open) => `<div class="item ${i.done ? 'done' : ''}">
@@ -917,7 +917,7 @@ function vListas() {
           <button class="btn" data-act="addItem" data-l="${l.id}">＋</button></div>
           ${done ? `<button class="btn ghost sm" style="margin-top:10px" data-act="clearDone" data-l="${l.id}">Quitar comprados (${done})</button>` : ''}
           <button class="btn ghost full" style="margin-top:10px" data-act="toggleList" data-l="${l.id}">Cerrar</button>`
-        : `<button class="btn ghost full" style="margin-top:10px;color:#3b82f6" data-act="toggleList" data-l="${l.id}">${items.length > 5 ? `Ver lista completa (${items.length})` : 'Abrir y añadir'}</button>`}
+        : `<button class="btn ghost full" style="margin-top:10px;color:var(--accent)" data-act="toggleList" data-l="${l.id}">${items.length > 5 ? `Ver lista completa (${items.length})` : 'Abrir y añadir'}</button>`}
     </div>`;
   }).join('') + `<div style="height:70px"></div><button class="btn fab" data-act="newList">＋ Nueva lista</button>`;
 }

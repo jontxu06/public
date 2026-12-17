@@ -1004,6 +1004,7 @@ function empezarJuego(o) {
 
 function nivelColor() { return G.tipo === "repasar" ? "var(--accent)" : `var(--${NIVELES[G.i].k})`; }
 function pregunta() {
+  if (recActiva) { try { recActiva.abort(); } catch (e) {} recActiva = null; }
   const c = G.cola[G.p];
   G.c = c; G.fallo = false; G.hechas = 0; G.intentos = []; G.pistas = new Set(); G.resuelta = false; G.modoQ = G.modo;
   const v = $("#vGame"), N = G.cola.length;
@@ -1204,29 +1205,51 @@ function zonaHablar() {
   $("#mic").onclick = escuchar;
   $("#aEscribir").onclick = () => { G.modo = "escribir"; G.sinPista = true; zonaEscribir(); };
 }
+const ERR_VOZ = {
+  "not-allowed": "El micrófono está bloqueado. Actívalo en los permisos del navegador para esta web.",
+  "service-not-allowed": "Este navegador no deja usar el reconocimiento de voz aquí. Prueba en Chrome.",
+  "network": "El reconocimiento de voz necesita conexión a internet y no la ha conseguido.",
+  "audio-capture": "No encuentro ningún micrófono.",
+  "language-not-supported": "Tu dispositivo no tiene este idioma para voz. Prueba con «Prefiero escribirla».",
+  "no-speech": "No te he oído. Acércate al micro y vuelve a pulsar."
+};
+let recActiva = null;
 function escuchar() {
   if (G.resuelta) return;
-  const r = new SR(), mic = $("#mic");
-  r.lang = G.dir === "es-jp" ? "ja-JP" : "es-ES"; r.maxAlternatives = 5; r.interimResults = false;
-  mic.classList.add("esc"); mic.textContent = "🎤 Te escucho…";
+  if (recActiva) { try { recActiva.abort(); } catch (e) {} recActiva = null; }
+  const mic = $("#mic"), voz = $("#voz");
   const fin = () => { mic.classList.remove("esc"); mic.textContent = "🎤 Pulsa y habla"; };
-  r.onresult = e => {
-    const alts = [...e.results[0]].map(a => a.transcript);
-    const c = G.c;
-    const validas = G.dir === "es-jp" ? (esMulti(c) ? [plano(c.jp).replace(/ \/ /g, "")] : c.jp.split(/\s*\/\s*/)) : respuestas(c, "jp-es");
-    const coincide = G.dir === "es-jp" ? (a => validas.some(v => igualJp(v, a))) : (a => validas.some(v => igual(v, a)));
-    if (alts.some(coincide)) {
-      const z = $("#voz"); z.textContent = "“" + alts[0] + "”";
-      resolver(G.dir === "es-jp" ? plano(c.jp) : plano(c.es));
-    } else {
-      marcarFallo(); G.intentos.push(alts[0] || "…");
-      $("#errs").innerHTML = G.intentos.map(x => `<span class="err1">${esc(x)}</span>`).join("");
-      $("#voz").textContent = "No coincide. Inténtalo otra vez.";
-    }
+  const arrancar = () => {
+    const r = new SR(); recActiva = r;
+    r.lang = G.dir === "es-jp" ? "ja-JP" : "es-ES"; r.maxAlternatives = 5; r.interimResults = true; r.continuous = false;
+    let resultado = false, error = false;
+    mic.classList.add("esc"); mic.textContent = "🎤 Te escucho…"; voz.textContent = "";
+    r.onresult = e => {
+      const res = e.results[e.results.length - 1];
+      const alts = [...res].map(a => a.transcript);
+      voz.textContent = "“" + (alts[0] || "") + "”";
+      if (!res.isFinal) return;
+      resultado = true;
+      const c = G.c;
+      const validas = G.dir === "es-jp" ? (esMulti(c) ? [plano(c.jp).replace(/ \/ /g, "")] : c.jp.split(/\s*\/\s*/)) : respuestas(c, "jp-es");
+      const coincide = G.dir === "es-jp" ? (a => validas.some(v => igualJp(v, a))) : (a => validas.some(v => igual(v, a)));
+      if (alts.some(coincide)) resolver(G.dir === "es-jp" ? plano(c.jp) : plano(c.es));
+      else {
+        marcarFallo(); G.intentos.push(alts[0] || "…");
+        $("#errs").innerHTML = G.intentos.map(x => `<span class="err1">${esc(x)}</span>`).join("");
+      }
+    };
+    r.onerror = e => { error = true; fin(); voz.textContent = (ERR_VOZ[e.error] || "Error de voz: " + e.error) + (ERR_VOZ[e.error] ? "" : ""); };
+    r.onend = () => { fin(); if (recActiva === r) recActiva = null; if (!resultado && !error) voz.textContent = "No te he oído. Vuelve a pulsar y habla."; };
+    try { r.start(); } catch (e) { fin(); voz.textContent = "No se pudo iniciar el micrófono. Vuelve a pulsar."; }
   };
-  r.onerror = e => { fin(); $("#voz").textContent = e.error === "not-allowed" ? "Permite el micrófono en el navegador." : "No te he oído. Inténtalo otra vez."; };
-  r.onend = fin;
-  try { r.start(); } catch (e) { fin(); }
+  /* Primero se pide el permiso del micro; así el aviso del navegador no corta el reconocimiento */
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    mic.textContent = "🎤 Permiso del micro…";
+    navigator.mediaDevices.getUserMedia({ audio: true })
+      .then(st => { st.getTracks().forEach(t => t.stop()); arrancar(); })
+      .catch(e => { if (e && e.name === "NotAllowedError") { fin(); voz.textContent = ERR_VOZ["not-allowed"]; } else arrancar(); });
+  } else arrancar();
 }
 
 /* --- Abandonar --- */

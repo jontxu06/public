@@ -1200,6 +1200,10 @@ function taskHistory(id) {
 }
 function complete(it, skipped) {
   const T = today(), me = S.me.uid;
+  if (!skipped && it.kind === 'ondone') { // "al terminar": evita marcarla dos veces el mismo día
+    const prev = (CI[it.t.id] || []).filter(c => !c.skipped && c.doneDay === T).at(-1);
+    if (prev && !confirm(`¿Estás seguro de que quieres volver a marcarla como completada?\n\n${prev.by === me ? 'Ya la has marcado hoy.' : `Ya la marcó ${shortN(prev.by)} hoy.`}`)) return;
+  }
   const dated = it.kind === 'fixed' || it.kind === 'window';
   const doc = { taskId: it.t.id, date: dated ? it.date : T, doneDay: T, by: me, assignee: it.assignee, at: Date.now() };
   if (skipped) doc.skipped = true;

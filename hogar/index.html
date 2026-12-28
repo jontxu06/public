@@ -1188,6 +1188,7 @@ function itemSheet(st) {
       h += mine ? `<button class="btn full" data-act="complete">✓ Hecha</button>`
         : `<button class="btn full" data-act="complete">✓ La he hecho yo</button><div class="note">Le seguirá tocando a ${esc(shortN(it.assignee))} la próxima vez, y a ti se te saltará tu próximo turno.</div>`;
       if (it.overdue || it.kind !== 'fixed' || it.date <= T) h += `<button class="btn ghost full" data-act="skipTask">Saltar turno</button><div class="note">Pasa el turno a la siguiente persona sin marcarla como hecha.</div>`;
+      if (it.overdue && FIXED.includes(t.type)) h += `<button class="btn ghost full" data-act="closePeriod">Cerrar sin hacer</button><div class="note">Da por perdido este ${isWin(t) ? 'plazo' : 'día'} sin que nadie lo haga. No cuenta como hecha ni da crédito a nadie: el turno sigue el orden normal.</div>`;
     }
   }
   h += `<button class="btn ghost full" data-act="editTask" data-id="${t.id}">Editar tarea</button></div>`;
@@ -1300,6 +1301,12 @@ const ACT = {
   },
   complete: () => { complete(sheet.st.it); closeSheet(); },
   skipTask: () => { complete(sheet.st.it, true); toast('Turno saltado'); closeSheet(); },
+  closePeriod: () => {
+    const it = sheet.st.it, T = today();
+    if (!confirm('¿Dar por perdido este periodo sin hacerlo?\n\nNo cuenta como hecha y nadie gana crédito. El turno pasa al siguiente en orden.')) return;
+    W(store.set('completions', `${it.t.id}_${it.date}`, { taskId: it.t.id, date: it.date, doneDay: T, by: S.me.uid, assignee: it.assignee, at: Date.now(), skipped: true }));
+    toast('Periodo cerrado'); closeSheet();
+  },
   skipTaskEdit: () => { const it = pendingItem(sheet.st.id); if (!it) return toast('No hay turno pendiente'); complete(it, true); toast('Turno saltado'); renderSheet(); },
   undo: () => { W(store.del('completions', sheet.st.it.done.id)); toast('Deshecho'); closeSheet(); },
   newTask: () => { if (!members().length) return; openTask(null); },

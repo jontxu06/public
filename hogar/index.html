@@ -1120,7 +1120,7 @@ function taskSheet(st) {
   }
   if (st.type !== 'ondone') h += `<div class="lbl">${st.type === 'afterdone' ? 'Primera vez' : 'Empezando el'}</div><input type="date" data-bind="start" value="${sv('start')}">`;
   const pend = st.id && !st.paused ? pendingItem(st.id) : null;
-  if (pend) h += `<button class="btn ghost full" data-act="skipTaskEdit">Saltar turno</button><div class="note">Pasa el turno a la siguiente persona sin marcarla como hecha.</div>`;
+  if (pend) h += `<button class="btn ghost full" data-act="skipTaskEdit">Saltar turno</button>`;
   if (st.id) h += `<button class="toggle" data-act="tPause"><div class="tx"><b>Pausar tarea</b><div class="muted small">Deja de aparecer hasta que la reactives</div></div><span class="sw ${st.paused ? 'on' : ''}"></span></button>`;
   if (st.id) h += taskHistory(st.id);
   h += sfoot('tSave');
@@ -1186,9 +1186,9 @@ function itemSheet(st) {
     if (it.predicted) h += `<div class="note">Es una previsión: la fecha depende de cuándo se haga la anterior.</div>`;
     else {
       h += mine ? `<button class="btn full" data-act="complete">✓ Hecha</button>`
-        : `<button class="btn full" data-act="complete">✓ La he hecho yo</button><div class="note">Le seguirá tocando a ${esc(shortN(it.assignee))} la próxima vez, y a ti se te saltará tu próximo turno.</div>`;
-      if (it.overdue || it.kind !== 'fixed' || it.date <= T) h += `<button class="btn ghost full" data-act="skipTask">Saltar turno</button><div class="note">Pasa el turno a la siguiente persona sin marcarla como hecha.</div>`;
-      if (it.overdue && FIXED.includes(t.type)) h += `<button class="btn ghost full" data-act="closePeriod">Cerrar sin hacer</button><div class="note">Da por perdido este ${isWin(t) ? 'plazo' : 'día'} sin que nadie lo haga. No cuenta como hecha ni da crédito a nadie: el turno sigue el orden normal.</div>`;
+        : `<button class="btn full" data-act="complete">✓ La he hecho yo</button>`;
+      if (it.overdue || it.kind !== 'fixed' || it.date <= T) h += `<button class="btn ghost full" data-act="skipTask">Saltar turno</button>`;
+      if (it.overdue && FIXED.includes(t.type)) h += `<button class="btn ghost full" data-act="closePeriod">Cerrar sin hacer</button>`;
     }
   }
   h += `<button class="btn ghost full" data-act="editTask" data-id="${t.id}">Editar tarea</button></div>`;

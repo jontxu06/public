@@ -435,7 +435,8 @@ function runFixed(t, end, stopAt) {
     for (const _s of skips[d] || []) { p++; a = resolve(d); } // cada salto pasa esta fecha a la siguiente persona
     if (c) {
       const who = c.assignee || a;
-      if (c.skipped || c.by === who) p++;
+      if (c.closed) { /* periodo cerrado sin hacer: el turno sigue con la misma persona, sin crédito */ }
+      else if (c.skipped || c.by === who) p++;
       else { credits.push({ uid: c.by, from: c.doneDay }); if (c.doneDay > e) p++; }
       out.push({ date: d, end: e, assignee: who, done: c });
     } else if (d <= T) { // turno ya vencido o de hoy sin hacer: se queda con esa persona
@@ -1304,7 +1305,7 @@ const ACT = {
   closePeriod: () => {
     const it = sheet.st.it, T = today();
     if (!confirm('¿Dar por perdido este periodo sin hacerlo?\n\nNo cuenta como hecha y nadie gana crédito. El turno pasa al siguiente en orden.')) return;
-    W(store.set('completions', `${it.t.id}_${it.date}`, { taskId: it.t.id, date: it.date, doneDay: T, by: S.me.uid, assignee: it.assignee, at: Date.now(), skipped: true }));
+    W(store.set('completions', `${it.t.id}_${it.date}`, { taskId: it.t.id, date: it.date, doneDay: T, by: S.me.uid, assignee: it.assignee, at: Date.now(), skipped: true, closed: true }));
     toast('Periodo cerrado'); closeSheet();
   },
   skipTaskEdit: () => { const it = pendingItem(sheet.st.id); if (!it) return toast('No hay turno pendiente'); complete(it, true); toast('Turno saltado'); renderSheet(); },
